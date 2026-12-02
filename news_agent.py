@@ -5,6 +5,7 @@ Fetches IT news from TechCrunch, Hacker News, and Unwire.pro,
 summarises via OpenRouter (Nemotron Super 49B), and pushes to Telegram.
 """
 
+import json
 import os
 import time
 import logging
@@ -16,9 +17,21 @@ import requests
 
 # ─── Configuration ──────────────────────────────────────────────────────────
 
-TELEGRAM_TOKEN   = os.environ["TELEGRAM_TOKEN"]
-TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
+TELEGRAM_TOKEN     = os.environ["TELEGRAM_TOKEN"]
+TELEGRAM_CHAT_ID   = os.environ["TELEGRAM_CHAT_ID"]
 OPENROUTER_API_KEY = os.environ["OPENROUTER_API_KEY"]
+
+# ─── Startup Validation ──────────────────────────────────────────────────────
+_missing = [name for name, val in {
+    "TELEGRAM_TOKEN": TELEGRAM_TOKEN,
+    "TELEGRAM_CHAT_ID": TELEGRAM_CHAT_ID,
+    "OPENROUTER_API_KEY": OPENROUTER_API_KEY,
+}.items() if not val.strip()]
+if _missing:
+    raise EnvironmentError(
+        f"Missing or empty required secrets: {', '.join(_missing)}\n"
+        "Go to GitHub → Settings → Secrets and variables → Actions and add them."
+    )
 
 MODEL = "nvidia/nemotron-super-49b-v1:free"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -210,20 +223,27 @@ def summarise_with_llm(articles: list[dict]) -> tuple[str, str | None]:
         return "", "No articles to summarise."
     try:
         prompt = build_prompt(articles)
-        resp = requests.post(
-            OPENROUTER_URL,
-            headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                "Content-Type": "application/json",
-                "HTTP-Referer": "https://github.com/it-daily-agent",
-                "X-Title": "IT 智囊日報",
-            },
-            json={
+        # Serialize manually with ensure_ascii=False to preserve CJK/emoji chars.
+        # Using requests' json= kwarg can default to latin-1 encoding when the
+        # Content-Type header is set explicitly, causing UnicodeEncodeError.
+        body = json.dumps(
+            {
                 "model": MODEL,
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": 2048,
                 "temperature": 0.3,
             },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        resp = requests.post(
+            OPENROUTER_URL,
+            headers={
+                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                "Content-Type": "application/json; charset=utf-8",
+                "HTTP-Referer": "https://github.com/it-daily-agent",
+                "X-Title": "IT 智囊日報",
+            },
+            data=body,
             timeout=90,
         )
         resp.raise_for_status()
@@ -251,6 +271,8 @@ def send_telegram(text: str) -> None:
             "disable_web_page_preview": True,
         }
         resp = requests.post(url, json=payload, timeout=15)
+        if not resp.ok:
+            log.error("Telegram error %s: %s", resp.status_code, resp.text)
         resp.raise_for_status()
         log.info("Telegram: chunk sent (%d chars)", len(chunk))
         time.sleep(0.3)
