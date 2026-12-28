@@ -428,11 +428,22 @@ def send_article(art: dict, desc: str) -> None:
 
 # ─── Message Builder ─────────────────────────────────────────────────────────
 
-def build_header() -> str:
+BANNER = "━━━━━━━━━━━━━━"
+
+def build_header(total_articles: int, total_categories: int) -> str:
     now = now_hkt()
     weekdays = ["一", "二", "三", "四", "五", "六", "日"]
     date_str = now.strftime(f"%Y-%m-%d (週{weekdays[now.weekday()]})")
-    return f"📡 <b>IT 智囊日報 | {date_str}</b>"
+    return (
+        f"{BANNER}\n"
+        f"📡 <b>IT 智囊日報</b>\n"
+        f"📅 <b>{date_str}</b>\n"
+        f"📰 共 {total_articles} 篇 · {total_categories} 個分類\n"
+        f"{BANNER}"
+    )
+
+def build_category_heading(category: str, count: int) -> str:
+    return f"{BANNER}\n📂 <b>{html.escape(category)}</b>（{count}）\n{BANNER}"
 
 def build_footer(total_fetched: int, total_deduped: int, errors: list[str]) -> str:
     parts = [
@@ -474,9 +485,9 @@ def main():
     log.info("After dedup: %d articles", total_deduped)
 
     log.info("Sending to Telegram...")
-    send_text(build_header())
 
     if not unique_articles:
+        send_text(build_header(0, 0))
         errors.append("All sources returned no articles.")
         send_text("⚠️ 今日未能取得任何新聞文章，請檢查數據源。")
     else:
@@ -491,10 +502,11 @@ def main():
             category = art["category"] or res.get("category", DEFAULT_TOPIC)
             groups[category].append((art, res.get("desc") or art["summary"]))
 
-        for category, items in groups.items():
-            if not items:
-                continue
-            send_text(f"━━━━━━━━━━━━━━\n<b>{html.escape(category)}</b>（{len(items)}）")
+        non_empty = {c: items for c, items in groups.items() if items}
+        send_text(build_header(total_deduped, len(non_empty)))
+
+        for category, items in non_empty.items():
+            send_text(build_category_heading(category, len(items)))
             for art, desc in items:
                 try:
                     send_article(art, desc)
