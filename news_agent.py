@@ -1,16 +1,19 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 Fetches IT news from TechCrunch, Hacker News, and Unwire.pro,
 summarises via OpenRouter (Nemotron Super 49B), and pushes to Telegram.
 """
 
+import html
 import json
 import os
+import re
 import time
 import logging
 from datetime import datetime, timezone, timedelta
 from difflib import SequenceMatcher
+from urllib.parse import urljoin
 
 import feedparser
 import requests
@@ -86,6 +89,61 @@ def is_within_lookback(dt: datetime | None) -> bool:
     cutoff = datetime.now(tz=timezone.utc) - timedelta(hours=LOOKBACK_HOURS)
     return dt >= cutoff
 
+def strip_html(text: str) -> str:
+    """Remove tags / boilerplate from RSS summaries and collapse whitespace."""
+    text = html.unescape(html.unescape(re.sub(r"<[^>]+>", " ", text or "")))  # feeds double-encode
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s*The post .*? appeared first on .*$", "", text).strip()
+
+def rss_image(entry) -> str:
+    """Best-effort image URL from a feedparser entry."""
+    for key in ("media_content", "media_thumbnail"):
+        for m in entry.get(key, []) or []:
+            if m.get("url"):
+                return m["url"]
+    for enc in entry.get("enclosures", []) or []:
+        if enc.get("type", "").startswith("image") and enc.get("href"):
+            return enc["href"]
+    raw = entry.get("summary", "") + "".join(
+        c.get("value", "") for c in entry.get("content", []) or []
+    )
+    m = re.search(r'<img[^>]+src=["\']([^"\']+)', raw)
+    return m.group(1) if m else ""
+
+def fetch_og(url: str) -> tuple[str, str]:
+    """Return (og:image, og:description) of a web page; empty strings on failure."""
+    try:
+        resp = requests.get(
+            url, timeout=10, headers={"User-Agent": "Mozilla/5.0 (compatible; ITDailyBot/1.0)"}
+        )
+        head = resp.text[:200000]
+
+        def meta(prop: str) -> str:
+            p = re.escape(prop)
+            m = (
+                re.search(rf'<meta[^>]+(?:property|name)=["\']{p}["\'][^>]*content=["\']([^"\']*)', head, re.I)
+                or re.search(rf'<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']{p}["\']', head, re.I)
+            )
+            return html.unescape(m.group(1)).strip() if m else ""
+
+        image = meta("og:image")
+        return (urljoin(url, image) if image else ""), meta("og:description")
+    except Exception as exc:
+        log.info("og fetch failed for %s: %s", url, exc)
+        return "", ""
+
+def enrich_articles(articles: list[dict]) -> None:
+    """Fill in missing images (and HN descriptions) from each article's page."""
+    for art in articles:
+        is_hn = art["source"] == HN_SOURCE["name"]
+        if art.get("image") and not is_hn:
+            continue
+        image, desc = fetch_og(art["url"])
+        if not art.get("image"):
+            art["image"] = image
+        if is_hn and desc:
+            art["summary"] = desc[:500]
+
 def similar(a: str, b: str) -> float:
     return SequenceMatcher(None, a.lower(), b.lower()).ratio()
 
@@ -122,10 +180,11 @@ def fetch_rss(source: dict) -> tuple[list[dict], str | None]:
                 continue
             articles.append({
                 "source": source["name"],
-                "category": source["category"],
+                "emoji": source["emoji"],
                 "title": entry.get("title", "").strip(),
                 "url": entry.get("link", ""),
-                "summary": entry.get("summary", entry.get("description", ""))[:500],
+                "summary": strip_html(entry.get("summary", entry.get("description", "")))[:500],
+                "image": rss_image(entry),
             })
             if len(articles) >= MAX_PER_SOURCE:
                 break
@@ -171,10 +230,11 @@ def fetch_hacker_news() -> tuple[list[dict], str | None]:
 
             articles.append({
                 "source": HN_SOURCE["name"],
-                "category": HN_SOURCE["category"],
+                "emoji": HN_SOURCE["emoji"],
                 "title": item.get("title", "").strip(),
                 "url": item.get("url", f"https://news.ycombinator.com/item?id={story_id}"),
                 "summary": f"Score: {score} | Comments: {item.get('descendants', 0)}",
+                "image": "",
             })
             collected += 1
             time.sleep(0.05)  # be polite to Firebase API
@@ -186,6 +246,7 @@ def fetch_hacker_news() -> tuple[list[dict], str | None]:
         return [], err
     return articles, None
 
+
 # ─── AI Summarisation ────────────────────────────────────────────────────────
 
 def build_prompt(articles: list[dict]) -> str:
@@ -193,44 +254,36 @@ def build_prompt(articles: list[dict]) -> str:
     for i, art in enumerate(articles, 1):
         lines.append(
             f"{i}. [{art['source']}] {art['title']}\n"
-            f"   URL: {art['url']}\n"
             f"   Context: {art['summary'][:300]}"
         )
     articles_text = "\n\n".join(lines)
 
     return (
         "你是一位專業的香港 IT 財經科技記者。\n"
-        "請將以下英文/中文新聞標題及摘要，提煉並翻譯成繁體中文（香港用語）。\n\n"
+        "請為以下每則新聞寫一段繁體中文（香港用語）的簡短描述。\n\n"
         "規則：\n"
         "1. 保留所有英文技術術語（如 API、LLM、open-source、PoC、CVE、IPO、SaaS 等）\n"
-        "2. 每則新聞用一至兩句話總結，突出商業影響或技術重點\n"
-        "3. 嚴格按新聞的來源分類輸出，格式如下：\n\n"
-        "🌐 全球科技動態 (TechCrunch)\n"
-        "1. [一句繁體中文摘要]\n"
-        "2. [一句繁體中文摘要]\n\n"
-        "🔧 極客技術前線 (Hacker News)\n"
-        "1. [一句繁體中文摘要]\n\n"
-        "🇭🇰 香港本地創科 (Unwire.pro)\n"
-        "1. [一句繁體中文摘要]\n\n"
-        "只輸出格式化摘要，不要加入前言、後記或任何額外說明。\n\n"
+        "2. 每則描述一至兩句話，突出商業影響或技術重點\n"
+        f"3. 只輸出一個 JSON 字串陣列，剛好 {len(articles)} 個元素，順序與新聞編號一致，"
+        "例如 [\"描述1\", \"描述2\"]。不要加入前言、後記或 markdown 代碼框。\n\n"
         "新聞原文：\n"
         f"{articles_text}"
     )
 
-def summarise_with_llm(articles: list[dict]) -> tuple[str, str | None]:
-    """Call OpenRouter API and return (summary_text, error_msg)."""
+def summarise_with_llm(articles: list[dict]) -> tuple[list[str], str | None]:
+    """Call OpenRouter API and return (descriptions aligned with articles, error_msg)."""
     if not articles:
-        return "", "No articles to summarise."
+        return [], "No articles to summarise."
     try:
         prompt = build_prompt(articles)
-        # Serialize manually with ensure_ascii=False to preserve CJK/emoji chars.
-        # Using requests' json= kwarg can default to latin-1 encoding when the
-        # Content-Type header is set explicitly, causing UnicodeEncodeError.
+        # Body is UTF-8 encoded explicitly. HTTP *headers* must stay ASCII:
+        # http.client encodes them as latin-1, so a CJK X-Title raises
+        # "'latin-1' codec can't encode characters".
         body = json.dumps(
             {
                 "model": MODEL,
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 2048,
+                "max_tokens": 4096,
                 "temperature": 0.3,
             },
             ensure_ascii=False,
@@ -241,73 +294,78 @@ def summarise_with_llm(articles: list[dict]) -> tuple[str, str | None]:
                 "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                 "Content-Type": "application/json; charset=utf-8",
                 "HTTP-Referer": "https://github.com/it-daily-agent",
-                "X-Title": "IT 智囊日報",
+                "X-Title": "IT Daily Brief",
             },
             data=body,
             timeout=90,
         )
         resp.raise_for_status()
-        data = resp.json()
-        summary = data["choices"][0]["message"]["content"].strip()
-        log.info("LLM: summary received (%d chars)", len(summary))
-        return summary, None
+        content = resp.json()["choices"][0]["message"]["content"]
+        descs = json.loads(content[content.index("["): content.rindex("]") + 1])
+        if not isinstance(descs, list) or len(descs) != len(articles):
+            raise ValueError(f"expected {len(articles)} descriptions, got {len(descs)}")
+        log.info("LLM: %d descriptions received", len(descs))
+        return [str(d).strip() for d in descs], None
     except Exception as exc:
         err = f"OpenRouter LLM call failed: {exc}"
         log.warning(err)
-        return "", err
+        return [], err
 
 # ─── Telegram Delivery ───────────────────────────────────────────────────────
 
-def send_telegram(text: str) -> None:
-    """Send a message via Telegram Bot API (MarkdownV2, split if > 4096 chars)."""
-    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    # Telegram max message length is 4096 chars
-    chunks = [text[i:i+4000] for i in range(0, len(text), 4000)]
-    for chunk in chunks:
-        payload = {
-            "chat_id": TELEGRAM_CHAT_ID,
-            "text": chunk,
-            "parse_mode": "Markdown",
-            "disable_web_page_preview": True,
-        }
-        resp = requests.post(url, json=payload, timeout=15)
-        if not resp.ok:
-            log.error("Telegram error %s: %s", resp.status_code, resp.text)
-        resp.raise_for_status()
-        log.info("Telegram: chunk sent (%d chars)", len(chunk))
-        time.sleep(0.3)
+def telegram_call(method: str, payload: dict) -> bool:
+    """POST to the Telegram Bot API. Returns True on success."""
+    resp = requests.post(
+        f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/{method}",
+        json={"chat_id": TELEGRAM_CHAT_ID, "parse_mode": "HTML", **payload},
+        timeout=20,
+    )
+    if not resp.ok:
+        log.error("Telegram %s error %s: %s", method, resp.status_code, resp.text)
+    time.sleep(1.1)  # stay under Telegram's ~1 msg/sec per-chat limit
+    return resp.ok
+
+def send_text(text: str) -> None:
+    if not telegram_call("sendMessage", {"text": text, "disable_web_page_preview": True}):
+        raise RuntimeError("Telegram sendMessage failed")
+
+def send_article(art: dict, desc: str) -> None:
+    """Send one article: image + hyperlinked title + description."""
+    title = html.escape(art["title"])
+    link = html.escape(art["url"], quote=True)
+    head = f'<b><a href="{link}">{title}</a></b>\n\n'
+    tail = f"\n\n<i>{art['emoji']} {html.escape(art['source'])}</i>"
+    image = art.get("image", "")
+
+    # Photo captions are capped at 1024 chars, messages at 4096 (counted after parsing,
+    # so escaped entities count as one char; trimming raw text keeps entities intact).
+    limit = (1024 if image else 4096) - len(html.unescape(head + tail)) - 5
+    desc = desc if len(desc) <= limit else desc[:max(limit, 0)].rstrip() + "…"
+    text = head + html.escape(desc) + tail
+
+    if image and telegram_call("sendPhoto", {"photo": image, "caption": text}):
+        return
+    # No image, or Telegram rejected it → plain message with the same content
+    send_text(text)
 
 # ─── Message Builder ─────────────────────────────────────────────────────────
 
-def build_message(
-    summary: str,
-    total_fetched: int,
-    total_deduped: int,
-    errors: list[str],
-) -> str:
+def build_header() -> str:
     now = now_hkt()
     weekdays = ["一", "二", "三", "四", "五", "六", "日"]
-    weekday = weekdays[now.weekday()]
-    date_str = now.strftime(f"%Y-%m-%d (週{weekday})")
+    date_str = now.strftime(f"%Y-%m-%d (週{weekdays[now.weekday()]})")
+    return f"📡 <b>IT 智囊日報 | {date_str}</b>"
 
-    header = (
-        f"📡 *IT 智囊日報 | {date_str}*\n"
-        f"{'─' * 30}\n\n"
-    )
-
-    footer_parts = [
-        f"\n{'─' * 30}",
+def build_footer(total_fetched: int, total_deduped: int, errors: list[str]) -> str:
+    parts = [
         f"📊 分析 {total_fetched} 篇文章（去重後 {total_deduped} 篇）",
-        f"🤖 Nemotron Super 49B via OpenRouter",
-        f"⏰ {now.strftime('%Y-%m-%d %H:%M')} HKT",
+        "🤖 Nemotron Super 49B via OpenRouter",
+        f"⏰ {now_hkt().strftime('%Y-%m-%d %H:%M')} HKT",
     ]
     if errors:
-        footer_parts.append("\n⚠️ *部分數據源異常：*")
-        for e in errors:
-            footer_parts.append(f"  • {e}")
-    footer = "\n".join(footer_parts)
-
-    return header + summary + footer
+        parts.append("\n⚠️ <b>部分數據源異常：</b>")
+        parts.extend(f"  • {html.escape(e)}" for e in errors)
+    return "\n".join(parts)
 
 # ─── Main ────────────────────────────────────────────────────────────────────
 
@@ -337,21 +395,23 @@ def main():
     total_deduped = len(unique_articles)
     log.info("After dedup: %d articles", total_deduped)
 
+    log.info("Sending to Telegram...")
+    send_text(build_header())
+
     if not unique_articles:
-        summary = "⚠️ 今日未能取得任何新聞文章，請檢查數據源。"
         errors.append("All sources returned no articles.")
+        send_text("⚠️ 今日未能取得任何新聞文章，請檢查數據源。")
     else:
-        summary, llm_err = summarise_with_llm(unique_articles)
+        enrich_articles(unique_articles)
+        descs, llm_err = summarise_with_llm(unique_articles)
         if llm_err:
             errors.append(llm_err)
-            summary = "⚠️ AI 摘要生成失敗，以下為原始標題：\n\n" + "\n".join(
-                f"• [{a['source']}] {a['title']}" for a in unique_articles
-            )
+        for i, art in enumerate(unique_articles):
+            # Fall back to the feed's own description when the LLM failed
+            desc = descs[i] if i < len(descs) and descs[i] else art["summary"]
+            send_article(art, desc)
 
-    message = build_message(summary, total_fetched, total_deduped, errors)
-
-    log.info("Sending to Telegram...")
-    send_telegram(message)
+    send_text(build_footer(total_fetched, total_deduped, errors))
     log.info("=== Done ===")
 
 

@@ -40,8 +40,14 @@ Key changes:
 - `Content-Type: application/json; charset=utf-8` — declares encoding to the server
 - `data=body` instead of `json=` — bypasses `requests`' internal encoding path
 
+### Correction (2026-12-28)
+The error persisted after the fix above. The actual culprit was the **request header**
+`"X-Title": "IT 智囊日報"`: `http.client` encodes header values as `latin-1`, so any
+non-ASCII header raises this error. Fixed by using the ASCII value `"IT Daily Brief"`.
+Keep all HTTP headers ASCII-only.
+
 ### Status
-✅ Fixed in commit — `news_agent.py` lines 222–251
+✅ Fixed — `news_agent.py` → `summarise_with_llm()`
 
 ---
 
