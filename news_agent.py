@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 Fetches IT news from TechCrunch, Hacker News, and Unwire.pro,
@@ -43,29 +43,44 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 HKT = timezone(timedelta(hours=8))
 LOOKBACK_HOURS = 24
-MAX_PER_SOURCE = 10
+MAX_PER_SOURCE = 20
+LLM_BATCH_SIZE = 20  # articles per LLM call, keeps the reasoning model's output from being truncated
 HN_MIN_SCORE   = 100
 # Title similarity threshold for cross-source deduplication (0–1)
 DEDUP_THRESHOLD = 0.75
 
+# Display category for Hong Kong articles (fixed by source, not classified by the LLM)
+HK_CATEGORY = "🇭🇰 香港本地創科"
+# Topic categories the LLM picks from for global articles, in display order
+TOPIC_CATEGORIES = [
+    "🤖 AI 與機器學習",
+    "🔐 資安與隱私",
+    "💻 開發與開源",
+    "💰 商業與融資",
+    "📱 硬件與消費科技",
+    "🌐 其他科技",
+]
+DEFAULT_TOPIC = TOPIC_CATEGORIES[-1]
+
+# "category": None means the LLM classifies each article by topic
 RSS_SOURCES = [
     {
         "name": "TechCrunch",
         "url": "https://techcrunch.com/feed/",
-        "category": "🌐 全球科技動態",
+        "category": None,
         "emoji": "🌐",
     },
     {
         "name": "Unwire.pro",
         "url": "https://unwire.pro/feed/",
-        "category": "🇭🇰 香港本地創科",
+        "category": HK_CATEGORY,
         "emoji": "🇭🇰",
     },
 ]
 
 HN_SOURCE = {
     "name": "Hacker News",
-    "category": "🔧 極客技術前線",
+    "category": None,
     "emoji": "🔧",
 }
 
@@ -183,6 +198,7 @@ def fetch_rss(source: dict) -> tuple[list[dict], str | None]:
             articles.append({
                 "source": source["name"],
                 "emoji": source["emoji"],
+                "category": source["category"],
                 "title": entry.get("title", "").strip(),
                 "url": entry.get("link", ""),
                 "summary": strip_html(entry.get("summary", entry.get("description", "")))[:500],
@@ -233,6 +249,7 @@ def fetch_hacker_news() -> tuple[list[dict], str | None]:
             articles.append({
                 "source": HN_SOURCE["name"],
                 "emoji": HN_SOURCE["emoji"],
+                "category": HN_SOURCE["category"],
                 "title": item.get("title", "").strip(),
                 "url": item.get("url", f"https://news.ycombinator.com/item?id={story_id}"),
                 "summary": f"Score: {score} | Comments: {item.get('descendants', 0)}",
@@ -260,59 +277,82 @@ def build_prompt(articles: list[dict]) -> str:
         )
     articles_text = "\n\n".join(lines)
 
+    topics = "、".join(f"「{c}」" for c in TOPIC_CATEGORIES)
     return (
         "你是一位專業的香港 IT 財經科技記者。\n"
-        "請為以下每則新聞寫一段繁體中文（香港用語）的簡短描述。\n\n"
+        "請為以下每則新聞寫一段繁體中文（香港用語）的簡短描述，並為它揀選一個主題分類。\n\n"
         "規則：\n"
         "1. 保留所有英文技術術語（如 API、LLM、open-source、PoC、CVE、IPO、SaaS 等）\n"
         "2. 每則描述一至兩句話，突出商業影響或技術重點\n"
-        f"3. 只輸出一個 JSON 字串陣列，剛好 {len(articles)} 個元素，順序與新聞編號一致，"
-        "例如 [\"描述1\", \"描述2\"]。不要加入前言、後記或 markdown 代碼框。\n\n"
+        f"3. category 必須完全照抄以下其中一個：{topics}\n"
+        f"4. 只輸出一個 JSON 陣列，剛好 {len(articles)} 個元素，順序與新聞編號一致，"
+        "每個元素格式為 {\"category\": \"分類\", \"desc\": \"描述\"}。"
+        "不要加入前言、後記或 markdown 代碼框。\n\n"
         "新聞原文：\n"
         f"{articles_text}"
     )
 
-def summarise_with_llm(articles: list[dict]) -> tuple[list[str], str | None]:
-    """Call OpenRouter API and return (descriptions aligned with articles, error_msg)."""
-    if not articles:
-        return [], "No articles to summarise."
-    try:
-        prompt = build_prompt(articles)
-        # Body is UTF-8 encoded explicitly. HTTP *headers* must stay ASCII:
-        # http.client encodes them as latin-1, so a CJK X-Title raises
-        # "'latin-1' codec can't encode characters".
-        body = json.dumps(
-            {
-                "model": MODEL,
-                "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 8192,  # reasoning model: thinking tokens count too
-                "temperature": 0.3,
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        resp = requests.post(
-            OPENROUTER_URL,
-            headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                "Content-Type": "application/json; charset=utf-8",
-                "HTTP-Referer": "https://github.com/it-daily-agent",
-                "X-Title": "IT Daily Brief",
-            },
-            data=body,
-            timeout=90,
-        )
-        if not resp.ok:
-            raise RuntimeError(f"{resp.status_code} {resp.text[:300]}")
-        content = resp.json()["choices"][0]["message"]["content"]
-        descs = json.loads(content[content.index("["): content.rindex("]") + 1])
-        if not isinstance(descs, list) or len(descs) != len(articles):
-            raise ValueError(f"expected {len(articles)} descriptions, got {len(descs)}")
-        log.info("LLM: %d descriptions received", len(descs))
-        return [str(d).strip() for d in descs], None
-    except Exception as exc:
-        err = f"OpenRouter LLM call failed: {exc}"
-        log.warning(err)
-        return [], err
+def _summarise_batch(articles: list[dict]) -> list[dict]:
+    """One OpenRouter call. Returns [{"category", "desc"}] aligned with articles; raises on failure."""
+    prompt = build_prompt(articles)
+    # Body is UTF-8 encoded explicitly. HTTP *headers* must stay ASCII:
+    # http.client encodes them as latin-1, so a CJK X-Title raises
+    # "'latin-1' codec can't encode characters".
+    body = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": 8192,  # reasoning model: thinking tokens count too
+            "temperature": 0.3,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    resp = requests.post(
+        OPENROUTER_URL,
+        headers={
+            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Content-Type": "application/json; charset=utf-8",
+            "HTTP-Referer": "https://github.com/it-daily-agent",
+            "X-Title": "IT Daily Brief",
+        },
+        data=body,
+        timeout=90,
+    )
+    if not resp.ok:
+        raise RuntimeError(f"{resp.status_code} {resp.text[:300]}")
+    content = resp.json()["choices"][0]["message"]["content"]
+    items = json.loads(content[content.index("["): content.rindex("]") + 1])
+    if not isinstance(items, list) or len(items) != len(articles):
+        raise ValueError(f"expected {len(articles)} items, got {len(items)}")
+    results = []
+    for item in items:
+        if not isinstance(item, dict):  # tolerate a bare description string
+            item = {"desc": item}
+        category = str(item.get("category", "")).strip()
+        results.append({
+            "desc": str(item.get("desc", "")).strip(),
+            "category": category if category in TOPIC_CATEGORIES else DEFAULT_TOPIC,
+        })
+    log.info("LLM: %d descriptions received", len(results))
+    return results
+
+def summarise_with_llm(articles: list[dict]) -> tuple[list[dict], list[str]]:
+    """Summarise + classify in batches. Returns (results aligned with articles, error messages).
+
+    A failed batch yields empty dicts for its articles, so callers fall back per article.
+    """
+    results: list[dict] = []
+    errors: list[str] = []
+    for start in range(0, len(articles), LLM_BATCH_SIZE):
+        batch = articles[start:start + LLM_BATCH_SIZE]
+        try:
+            results.extend(_summarise_batch(batch))
+        except Exception as exc:
+            err = f"OpenRouter LLM call failed (articles {start + 1}-{start + len(batch)}): {exc}"
+            log.warning(err)
+            errors.append(err)
+            results.extend({} for _ in batch)
+    return results, errors
 
 # ─── Telegram Delivery ───────────────────────────────────────────────────────
 
@@ -441,17 +481,26 @@ def main():
         send_text("⚠️ 今日未能取得任何新聞文章，請檢查數據源。")
     else:
         enrich_articles(unique_articles)
-        descs, llm_err = summarise_with_llm(unique_articles)
-        if llm_err:
-            errors.append(llm_err)
-        for i, art in enumerate(unique_articles):
-            # Fall back to the feed's own description when the LLM failed
-            desc = descs[i] if i < len(descs) and descs[i] else art["summary"]
-            try:
-                send_article(art, desc)
-            except Exception as exc:  # don't let one failed article abort the whole digest
-                log.error("Failed to send '%s': %s", art["title"][:60], exc)
-                errors.append(f"Telegram send failed: {art['title'][:40]}")
+        results, llm_errs = summarise_with_llm(unique_articles)
+        errors.extend(llm_errs)
+
+        # Group by category: HK first (fixed by source), then LLM topics. When the LLM
+        # failed, global articles fall back to the feed's own description / default topic.
+        groups: dict[str, list[tuple[dict, str]]] = {c: [] for c in [HK_CATEGORY, *TOPIC_CATEGORIES]}
+        for art, res in zip(unique_articles, results):
+            category = art["category"] or res.get("category", DEFAULT_TOPIC)
+            groups[category].append((art, res.get("desc") or art["summary"]))
+
+        for category, items in groups.items():
+            if not items:
+                continue
+            send_text(f"━━━━━━━━━━━━━━\n<b>{html.escape(category)}</b>（{len(items)}）")
+            for art, desc in items:
+                try:
+                    send_article(art, desc)
+                except Exception as exc:  # don't let one failed article abort the whole digest
+                    log.error("Failed to send '%s': %s", art["title"][:60], exc)
+                    errors.append(f"Telegram send failed: {art['title'][:40]}")
 
     send_text(build_footer(total_fetched, total_deduped, errors))
     log.info("=== Done ===")

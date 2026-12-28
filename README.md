@@ -1,4 +1,4 @@
-﻿# 📡 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
+# 📡 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 
 > 每天早上 09:00 HKT，自動送達手機。用 3 分鐘掌握過去 24 小時全球科技巨頭與香港本地創科市場的最新動態。
 
@@ -16,6 +16,7 @@
 - **三大數據源** — 覆蓋全球 IT 商業、極客技術前線及香港本地創科
 - **AI 提煉翻譯** — OpenRouter (NVIDIA Nemotron 3.5 Super) 將英文原文翻譯並提煉為繁體中文（香港用語），保留英文技術術語
 - **智能去重** — 跨數據源 URL/標題相似度去重，避免重複資訊
+- **主題分類** — 香港本地新聞獨立一區；全球新聞由 AI 按主題（AI、資安、開發與開源、商業與融資、硬件與消費科技、其他科技）分組，每組前附分類標題
 - **容錯推送** — 任一數據源或 AI 失敗時，仍推送可用內容並附帶錯誤提示
 
 ---
@@ -24,9 +25,9 @@
 
 | 數據源 | 類別 | 篩選邏輯 |
 |---|---|---|
-| [TechCrunch RSS](https://techcrunch.com/feed/) | 全球 IT 商業・融資・Startups | 最新 10 篇（過去 24 小時） |
-| [Hacker News API](https://hacker-news.firebaseio.com) | 極客技術・開源・資安漏洞 | Score ≥ 100，取前 10 篇 |
-| [Unwire.pro RSS](https://unwire.pro/feed/) | 香港本地企業 IT・創科政策・大灣區 | 最新 10 篇（過去 24 小時） |
+| [TechCrunch RSS](https://techcrunch.com/feed/) | 全球 IT 商業・融資・Startups | 最新 20 篇（過去 24 小時） |
+| [Hacker News API](https://hacker-news.firebaseio.com) | 極客技術・開源・資安漏洞 | Score ≥ 100，取前 20 篇（過去 24 小時，實際數量可能少於 20） |
+| [Unwire.pro RSS](https://unwire.pro/feed/) | 香港本地企業 IT・創科政策・大灣區 | 最新 20 篇（過去 24 小時） |
 
 ---
 
@@ -147,20 +148,26 @@ To trigger a manual run without waiting for 09:00 HKT:
 ```
 📡 IT 智囊日報 | 2026-12-01 (週二)
 
-🌐 全球科技動態 (TechCrunch)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-1. [OpenAI] 推出 o3 推理模型，企業訂閱費上調 20%，市場憂慮 AI 壟斷加劇
-2. [融資] 矽谷 AI 晶片初創 NovaSemi 完成 $2.4B B 輪，軟銀領投
+🇭🇰 香港本地創科（2）
+━━━━━━━━━━━━━━
+數碼港公佈新一批 Accelerator 名單，AI+FinTech 初創佔六成
+創科署撥款 $5 億推動大灣區數碼基建互聯互通
 
-🔧 極客技術前線 (Hacker News)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-3. 開源終端機 Ghostty 1.0 正式發佈，GPU 加速渲染速度稱霸同類
-4. ⚠️ 重大漏洞 CVE-2026-XXXX 影響 Linux kernel 6.x，建議即時更新
+🤖 AI 與機器學習（1）
+━━━━━━━━━━━━━━
+OpenAI 推出 o3 推理模型，企業訂閱費上調 20%，市場憂慮 AI 壟斷加劇
 
-🇭🇰 香港本地創科 (Unwire.pro)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-5. 數碼港公佈新一批 Accelerator 名單，AI+FinTech 初創佔六成
-6. 創科署撥款 $5 億推動大灣區數碼基建互聯互通
+🔐 資安與隱私（1）
+━━━━━━━━━━━━━━
+重大漏洞 CVE-2026-XXXX 影響 Linux kernel 6.x，建議即時更新
+
+💻 開發與開源（1）
+━━━━━━━━━━━━━━
+開源終端機 Ghostty 1.0 正式發佈，GPU 加速渲染速度稱霸同類
+
+💰 商業與融資（1）
+━━━━━━━━━━━━━━
+矽谷 AI 晶片初創 NovaSemi 完成 $2.4B B 輪，軟銀領投
 
 ─────────────────────────────
 📊 分析 28 篇文章（去重後）| 🤖 Nemotron 3.5 Super via OpenRouter
