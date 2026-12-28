@@ -2,7 +2,7 @@
 """
 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 Fetches IT news from TechCrunch, Hacker News, and Unwire.pro,
-summarises via OpenRouter (Nemotron Super 49B), and pushes to Telegram.
+summarises via OpenRouter (Nemotron 3.5 Super), and pushes to Telegram.
 """
 
 import html
@@ -36,7 +36,7 @@ if _missing:
         "Go to GitHub → Settings → Secrets and variables → Actions and add them."
     )
 
-MODEL = "nvidia/nemotron-super-49b-v1:free"
+MODEL = "nvidia/nemotron-3.5-super-vl:free"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 HKT = timezone(timedelta(hours=8))
@@ -283,7 +283,7 @@ def summarise_with_llm(articles: list[dict]) -> tuple[list[str], str | None]:
             {
                 "model": MODEL,
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 4096,
+                "max_tokens": 8192,  # reasoning model: thinking tokens count too
                 "temperature": 0.3,
             },
             ensure_ascii=False,
@@ -299,7 +299,8 @@ def summarise_with_llm(articles: list[dict]) -> tuple[list[str], str | None]:
             data=body,
             timeout=90,
         )
-        resp.raise_for_status()
+        if not resp.ok:
+            raise RuntimeError(f"{resp.status_code} {resp.text[:300]}")
         content = resp.json()["choices"][0]["message"]["content"]
         descs = json.loads(content[content.index("["): content.rindex("]") + 1])
         if not isinstance(descs, list) or len(descs) != len(articles):
@@ -313,13 +314,14 @@ def summarise_with_llm(articles: list[dict]) -> tuple[list[str], str | None]:
 
 # ─── Telegram Delivery ───────────────────────────────────────────────────────
 
-def telegram_call(method: str, payload: dict) -> bool:
+def telegram_call(method: str, payload: dict, files: dict | None = None) -> bool:
     """POST to the Telegram Bot API. Returns True on success."""
-    resp = requests.post(
-        f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/{method}",
-        json={"chat_id": TELEGRAM_CHAT_ID, "parse_mode": "HTML", **payload},
-        timeout=20,
-    )
+    data = {"chat_id": TELEGRAM_CHAT_ID, "parse_mode": "HTML", **payload}
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/{method}"
+    if files:  # multipart upload
+        resp = requests.post(url, data=data, files=files, timeout=60)
+    else:
+        resp = requests.post(url, json=data, timeout=20)
     if not resp.ok:
         log.error("Telegram %s error %s: %s", method, resp.status_code, resp.text)
     time.sleep(1.1)  # stay under Telegram's ~1 msg/sec per-chat limit
@@ -345,6 +347,17 @@ def send_article(art: dict, desc: str) -> None:
 
     if image and telegram_call("sendPhoto", {"photo": image, "caption": text}):
         return
+    if image:
+        # Telegram couldn't fetch the URL itself (hotlink protection etc.): download and upload
+        try:
+            r = requests.get(image, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; ITDailyBot/1.0)"})
+            if r.ok and r.headers.get("Content-Type", "").startswith("image/") and len(r.content) < 10_000_000:
+                if telegram_call("sendPhoto", {"caption": text}, files={"photo": ("image", r.content)}):
+                    return
+            else:
+                log.warning("Image not usable (%s, %s): %s", r.status_code, r.headers.get("Content-Type"), image)
+        except Exception as exc:
+            log.warning("Image download failed for %s: %s", image, exc)
     # No image, or Telegram rejected it → plain message with the same content
     send_text(text)
 
@@ -359,7 +372,7 @@ def build_header() -> str:
 def build_footer(total_fetched: int, total_deduped: int, errors: list[str]) -> str:
     parts = [
         f"📊 分析 {total_fetched} 篇文章（去重後 {total_deduped} 篇）",
-        "🤖 Nemotron Super 49B via OpenRouter",
+        "🤖 Nemotron 3.5 Super via OpenRouter",
         f"⏰ {now_hkt().strftime('%Y-%m-%d %H:%M')} HKT",
     ]
     if errors:

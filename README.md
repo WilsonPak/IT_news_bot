@@ -1,4 +1,4 @@
-# 📡 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
+﻿# 📡 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 
 > 每天早上 09:00 HKT，自動送達手機。用 3 分鐘掌握過去 24 小時全球科技巨頭與香港本地創科市場的最新動態。
 
@@ -14,7 +14,7 @@
 - **$0 運行成本** — 完全依賴各大平台免費額度，無需伺服器
 - **全自動排程** — GitHub Actions cron 每天 09:00 HKT 觸發，無需長開機器
 - **三大數據源** — 覆蓋全球 IT 商業、極客技術前線及香港本地創科
-- **AI 提煉翻譯** — OpenRouter (NVIDIA Nemotron Super 49B) 將英文原文翻譯並提煉為繁體中文（香港用語），保留英文技術術語
+- **AI 提煉翻譯** — OpenRouter (NVIDIA Nemotron 3.5 Super) 將英文原文翻譯並提煉為繁體中文（香港用語），保留英文技術術語
 - **智能去重** — 跨數據源 URL/標題相似度去重，避免重複資訊
 - **容錯推送** — 任一數據源或 AI 失敗時，仍推送可用內容並附帶錯誤提示
 
@@ -47,7 +47,7 @@
           └───────────────┼───────────────┘
                           │ Merge + De-duplicate + Filter 24h
                           ▼
-              OpenRouter API (Nemotron Super 49B)
+              OpenRouter API (Nemotron 3.5 Super)
               Summarise + Translate → 繁中 HK
                           │
                           ▼
@@ -77,7 +77,7 @@ your-repo/
 |---|---|---|---|
 | Scheduler | GitHub Actions | 2,000 min/month | < 60 min |
 | RSS Parsing | `feedparser` Python | N/A (open source) | — |
-| AI Brain | OpenRouter — `nvidia/nemotron-super-49b-v1:free` | Free tier | ~30 req/month |
+| AI Brain | OpenRouter — `nvidia/nemotron-3.5-super-vl:free` | Free tier | ~30 req/month |
 | Delivery | Telegram Bot API | Unlimited | ~30 pushes |
 | **Total Cost** | | | **$0 / month** |
 
@@ -101,7 +101,7 @@ your-repo/
 1. Sign up at [openrouter.ai](https://openrouter.ai)
 2. Go to **Keys** → **Create Key**
 3. Copy your API key (starts with `sk-or-...`)
-4. The model used is **`nvidia/nemotron-super-49b-v1:free`** (no credits needed)
+4. The model used is **`nvidia/nemotron-3.5-super-vl:free`** (no credits needed)
 
 ### Step 3 — Create a Private GitHub Repository
 
@@ -163,7 +163,7 @@ To trigger a manual run without waiting for 09:00 HKT:
 6. 創科署撥款 $5 億推動大灣區數碼基建互聯互通
 
 ─────────────────────────────
-📊 分析 28 篇文章（去重後）| 🤖 Nemotron Super 49B via OpenRouter
+📊 分析 28 篇文章（去重後）| 🤖 Nemotron 3.5 Super via OpenRouter
 ⏰ 2026-12-01 09:00 HKT
 ```
 
@@ -185,7 +185,7 @@ Use [crontab.guru](https://crontab.guru) to calculate UTC time from HKT (UTC+8).
 
 Edit `news_agent.py` and update the model string:
 ```python
-MODEL = "nvidia/nemotron-super-49b-v1:free"
+MODEL = "nvidia/nemotron-3.5-super-vl:free"
 ```
 Browse available free models at [openrouter.ai/models](https://openrouter.ai/models?order=newest&supported_parameters=free).
 
