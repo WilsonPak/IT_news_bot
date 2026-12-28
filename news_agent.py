@@ -320,14 +320,26 @@ def telegram_call(method: str, payload: dict, files: dict | None = None) -> bool
     """POST to the Telegram Bot API. Returns True on success."""
     data = {"chat_id": TELEGRAM_CHAT_ID, "parse_mode": "HTML", **payload}
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/{method}"
-    if files:  # multipart upload
-        resp = requests.post(url, data=data, files=files, timeout=60)
-    else:
-        resp = requests.post(url, json=data, timeout=20)
-    if not resp.ok:
-        log.error("Telegram %s error %s: %s", method, resp.status_code, resp.text)
-    time.sleep(1.1)  # stay under Telegram's ~1 msg/sec per-chat limit
-    return resp.ok
+    for attempt in range(1, 4):
+        try:
+            if files:  # multipart upload
+                resp = requests.post(url, data=data, files=files, timeout=60)
+            else:
+                resp = requests.post(url, json=data, timeout=20)
+        except requests.RequestException as exc:  # e.g. connection reset by peer
+            log.warning("Telegram %s attempt %d/3 failed: %s", method, attempt, exc)
+            time.sleep(2 * attempt)
+            continue
+        if resp.status_code == 429:  # rate limited: wait as Telegram asks, then retry
+            wait = resp.json().get("parameters", {}).get("retry_after", 5)
+            log.warning("Telegram rate limit, waiting %ss", wait)
+            time.sleep(wait + 1)
+            continue
+        if not resp.ok:
+            log.error("Telegram %s error %s: %s", method, resp.status_code, resp.text)
+        time.sleep(1.1)  # stay under Telegram's ~1 msg/sec per-chat limit
+        return resp.ok
+    return False
 
 def send_text(text: str) -> None:
     if not telegram_call("sendMessage", {"text": text, "disable_web_page_preview": True}):
@@ -435,7 +447,11 @@ def main():
         for i, art in enumerate(unique_articles):
             # Fall back to the feed's own description when the LLM failed
             desc = descs[i] if i < len(descs) and descs[i] else art["summary"]
-            send_article(art, desc)
+            try:
+                send_article(art, desc)
+            except Exception as exc:  # don't let one failed article abort the whole digest
+                log.error("Failed to send '%s': %s", art["title"][:60], exc)
+                errors.append(f"Telegram send failed: {art['title'][:40]}")
 
     send_text(build_footer(total_fetched, total_deduped, errors))
     log.info("=== Done ===")
