@@ -2,8 +2,8 @@ name: IT 智囊日報 Daily News
 
 on:
   schedule:
-    # 09:00 HKT = 01:00 UTC (HKT is UTC+8)
-    - cron: '0 1 * * *'
+    # 08:43 HKT = 00:43 UTC (HKT is UTC+8)
+    - cron: '43 0 * * *'
   workflow_dispatch:  # Allow manual trigger from GitHub Actions UI
 
 jobs:

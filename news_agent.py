@@ -6,6 +6,7 @@ summarises via OpenRouter (Nemotron 3.5 Super), and pushes to Telegram.
 """
 
 import html
+import io
 import json
 import os
 import re
@@ -17,6 +18,7 @@ from urllib.parse import urljoin
 
 import feedparser
 import requests
+from PIL import Image
 
 # ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -331,34 +333,45 @@ def send_text(text: str) -> None:
     if not telegram_call("sendMessage", {"text": text, "disable_web_page_preview": True}):
         raise RuntimeError("Telegram sendMessage failed")
 
+def download_image(url: str) -> bytes | None:
+    """Download an image and return JPEG/PNG bytes Telegram accepts (WebP etc. are converted)."""
+    if not url:
+        return None
+    # Unwire/WordPress feeds give "-150x150" thumbnails; prefer the full-size original
+    candidates = [re.sub(r"-\d+x\d+(?=\.\w+(\?|$))", "", url), url]
+    for candidate in dict.fromkeys(candidates):
+        try:
+            r = requests.get(candidate, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; ITDailyBot/1.0)"})
+            if not r.ok or len(r.content) > 10_000_000:
+                continue
+            img = Image.open(io.BytesIO(r.content))
+            if img.format in ("JPEG", "PNG"):
+                return r.content
+            buf = io.BytesIO()
+            img.convert("RGB").save(buf, "JPEG", quality=90)
+            return buf.getvalue()
+        except Exception as exc:
+            log.info("Image unusable %s: %s", candidate, exc)
+    log.warning("No usable image for %s", url)
+    return None
+
 def send_article(art: dict, desc: str) -> None:
     """Send one article: image + hyperlinked title + description."""
     title = html.escape(art["title"])
     link = html.escape(art["url"], quote=True)
     head = f'<b><a href="{link}">{title}</a></b>\n\n'
     tail = f"\n\n<i>{art['emoji']} {html.escape(art['source'])}</i>"
-    image = art.get("image", "")
+    photo = download_image(art.get("image", ""))
 
     # Photo captions are capped at 1024 chars, messages at 4096 (counted after parsing,
     # so escaped entities count as one char; trimming raw text keeps entities intact).
-    limit = (1024 if image else 4096) - len(html.unescape(head + tail)) - 5
+    limit = (1024 if photo else 4096) - len(html.unescape(head + tail)) - 5
     desc = desc if len(desc) <= limit else desc[:max(limit, 0)].rstrip() + "…"
     text = head + html.escape(desc) + tail
 
-    if image and telegram_call("sendPhoto", {"photo": image, "caption": text}):
+    if photo and telegram_call("sendPhoto", {"caption": text}, files={"photo": ("image.jpg", photo)}):
         return
-    if image:
-        # Telegram couldn't fetch the URL itself (hotlink protection etc.): download and upload
-        try:
-            r = requests.get(image, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; ITDailyBot/1.0)"})
-            if r.ok and r.headers.get("Content-Type", "").startswith("image/") and len(r.content) < 10_000_000:
-                if telegram_call("sendPhoto", {"caption": text}, files={"photo": ("image", r.content)}):
-                    return
-            else:
-                log.warning("Image not usable (%s, %s): %s", r.status_code, r.headers.get("Content-Type"), image)
-        except Exception as exc:
-            log.warning("Image download failed for %s: %s", image, exc)
-    # No image, or Telegram rejected it → plain message with the same content
+    # No usable image, or Telegram rejected it → plain message with the same content
     send_text(text)
 
 # ─── Message Builder ─────────────────────────────────────────────────────────
