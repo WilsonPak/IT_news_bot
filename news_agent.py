@@ -290,7 +290,7 @@ def build_prompt(articles: list[dict]) -> str:
         "請為以下每則新聞寫一段繁體中文（香港用語）的簡短描述，並為它揀選一個主題分類。\n\n"
         "規則：\n"
         "1. 保留所有英文技術術語（如 API、LLM、open-source、PoC、CVE、IPO、SaaS 等）\n"
-        "2. 每則描述一至兩句話，突出商業影響或技術重點\n"
+        "2. 每則描述約 80 至 150 字（三至四句話），交代事件背景、重點內容及商業影響或技術重點\n"
         "3. 描述必須全部用繁體中文書寫；即使原文是英文，也必須翻譯，絕不可照抄英文原文\n"
         f"4. category 必須完全照抄以下其中一個：{topics}\n"
         "5. 分類準則：\n"
@@ -491,9 +491,9 @@ body{margin:0;background:#f4f5f7;color:#1c1e21;font:16px/1.6 -apple-system,"Sego
 header{background:#1f2937;color:#fff;border-radius:12px;padding:20px;margin-bottom:16px}
 header h1{margin:0 0 4px;font-size:24px}header p{margin:2px 0;color:#d1d5db}
 h2{font-size:18px;margin:28px 0 12px;padding-bottom:6px;border-bottom:2px solid #d1d5db}
-.card{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.card img{display:block;width:100%;max-height:320px;object-fit:cover}
-.card .body{padding:14px 16px}
+.card{display:flex;background:#fff;border-radius:12px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card img{flex:0 0 25%;width:25%;min-height:120px;object-fit:cover}
+.card .body{flex:1;min-width:0;padding:14px 16px}
 .card h3{margin:0 0 6px;font-size:17px}.card h3 a{color:#111827;text-decoration:none}.card h3 a:hover{text-decoration:underline}
 .card p{margin:0 0 8px}.src{font-size:13px;color:#6b7280}
 nav a,footer a{color:#2563eb}
