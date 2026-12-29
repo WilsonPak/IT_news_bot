@@ -48,7 +48,10 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 HKT = timezone(timedelta(hours=8))
 LOOKBACK_HOURS = 24
 MAX_PER_SOURCE = 20
-LLM_BATCH_SIZE = 20  # articles per LLM call, keeps the reasoning model's output from being truncated
+LLM_BATCH_SIZE = 10  # articles per LLM call, keeps the reasoning model's output from being truncated
+LLM_ATTEMPTS = 3     # passes over the articles that still lack a valid description / category
+LLM_CACHE_FILE = os.path.join("docs", "llm_cache.json")  # url -> {category, desc, day}; keeps reruns consistent
+LLM_CACHE_DAYS = 7
 HN_MIN_SCORE   = 100
 # Title similarity threshold for cross-source deduplication (0–1)
 DEDUP_THRESHOLD = 0.75
@@ -288,16 +291,31 @@ def build_prompt(articles: list[dict]) -> str:
         "規則：\n"
         "1. 保留所有英文技術術語（如 API、LLM、open-source、PoC、CVE、IPO、SaaS 等）\n"
         "2. 每則描述一至兩句話，突出商業影響或技術重點\n"
-        f"3. category 必須完全照抄以下其中一個：{topics}\n"
-        f"4. 只輸出一個 JSON 陣列，剛好 {len(articles)} 個元素，順序與新聞編號一致，"
+        "3. 描述必須全部用繁體中文書寫；即使原文是英文，也必須翻譯，絕不可照抄英文原文\n"
+        f"4. category 必須完全照抄以下其中一個：{topics}\n"
+        "5. 分類準則：\n"
+        "   - AI 與機器學習：AI 模型、AI 公司（OpenAI、Anthropic 等）、LLM、AI 應用及 AI 政策\n"
+        "   - 資安與隱私：漏洞、入侵、木馬、供應鏈攻擊、私隱、加密\n"
+        "   - 開發與開源：程式語言、框架、開發工具、開源專案及發佈、作業系統、系統管理\n"
+        "   - 商業與融資：融資、收購、IPO、初創公司、市場、營運及經濟\n"
+        "   - 硬件與消費科技：手機、電腦、晶片、穿戴裝置、電動車、消費電子\n"
+        "   - 其他科技：只限以上都不適合的新聞（如科學、時事、政治、一般社會新聞）\n"
+        "   同一則新聞若符合多個分類，以其主要主題為準；有明確主題時不要揀「其他科技」。\n"
+        f"6. 只輸出一個 JSON 陣列，剛好 {len(articles)} 個元素，順序與新聞編號一致，"
         "每個元素格式為 {\"category\": \"分類\", \"desc\": \"描述\"}。"
         "不要加入前言、後記或 markdown 代碼框。\n\n"
         "新聞原文：\n"
         f"{articles_text}"
     )
 
+HAS_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
 def _summarise_batch(articles: list[dict]) -> list[dict]:
-    """One OpenRouter call. Returns [{"category", "desc"}] aligned with articles; raises on failure."""
+    """One OpenRouter call. Returns [{"category", "desc"}] aligned with articles; raises on failure.
+
+    An item whose description is not Chinese or whose category is not one of
+    TOPIC_CATEGORIES comes back as {} so the caller can retry it.
+    """
     prompt = build_prompt(articles)
     # Body is UTF-8 encoded explicitly. HTTP *headers* must stay ASCII:
     # http.client encodes them as latin-1, so a CJK X-Title raises
@@ -307,7 +325,7 @@ def _summarise_batch(articles: list[dict]) -> list[dict]:
             "model": MODEL,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": 8192,  # reasoning model: thinking tokens count too
-            "temperature": 0.3,
+            "temperature": 0,
         },
         ensure_ascii=False,
     ).encode("utf-8")
@@ -325,37 +343,79 @@ def _summarise_batch(articles: list[dict]) -> list[dict]:
     if not resp.ok:
         raise RuntimeError(f"{resp.status_code} {resp.text[:300]}")
     content = resp.json()["choices"][0]["message"]["content"]
+    if not content or "[" not in content or "]" not in content:
+        raise ValueError("no JSON array in LLM output (empty or truncated)")
     items = json.loads(content[content.index("["): content.rindex("]") + 1])
     if not isinstance(items, list) or len(items) != len(articles):
         raise ValueError(f"expected {len(articles)} items, got {len(items)}")
     results = []
     for item in items:
-        if not isinstance(item, dict):  # tolerate a bare description string
-            item = {"desc": item}
+        if not isinstance(item, dict):
+            results.append({})
+            continue
         category = str(item.get("category", "")).strip()
-        results.append({
-            "desc": str(item.get("desc", "")).strip(),
-            "category": category if category in TOPIC_CATEGORIES else DEFAULT_TOPIC,
-        })
-    log.info("LLM: %d descriptions received", len(results))
+        desc = str(item.get("desc", "")).strip()
+        valid = category in TOPIC_CATEGORIES and HAS_CJK_RE.search(desc)
+        results.append({"desc": desc, "category": category} if valid else {})
+    log.info("LLM: %d/%d valid items received", sum(1 for r in results if r), len(results))
     return results
+
+def load_llm_cache() -> dict[str, dict]:
+    try:
+        with open(LLM_CACHE_FILE, encoding="utf-8") as f:
+            cache = json.load(f)
+        return cache if isinstance(cache, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def save_llm_cache(cache: dict[str, dict]) -> None:
+    cutoff = (now_hkt() - timedelta(days=LLM_CACHE_DAYS)).strftime("%Y-%m-%d")
+    kept = {url: v for url, v in cache.items() if v.get("day", "") >= cutoff}
+    os.makedirs(os.path.dirname(LLM_CACHE_FILE), exist_ok=True)
+    with open(LLM_CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(kept, f, ensure_ascii=False, indent=0)
 
 def summarise_with_llm(articles: list[dict]) -> tuple[list[dict], list[str]]:
     """Summarise + classify in batches. Returns (results aligned with articles, error messages).
 
-    A failed batch yields empty dicts for its articles, so callers fall back per article.
+    Results are cached by URL (docs/llm_cache.json) so re-running on the same day keeps
+    the same category and description. Articles without a valid result are retried up to
+    LLM_ATTEMPTS times; any still missing come back as {} so callers fall back per article.
     """
-    results: list[dict] = []
-    errors: list[str] = []
-    for start in range(0, len(articles), LLM_BATCH_SIZE):
-        batch = articles[start:start + LLM_BATCH_SIZE]
-        try:
-            results.extend(_summarise_batch(batch))
-        except Exception as exc:
-            err = f"OpenRouter LLM call failed (articles {start + 1}-{start + len(batch)}): {exc}"
-            log.warning(err)
-            errors.append(err)
-            results.extend({} for _ in batch)
+    cache = load_llm_cache()
+    results: list[dict] = [
+        {"desc": cache[a["url"]]["desc"], "category": cache[a["url"]]["category"]}
+        if a["url"] in cache else {}
+        for a in articles
+    ]
+    last_error = ""
+    for attempt in range(1, LLM_ATTEMPTS + 1):
+        pending = [i for i, r in enumerate(results) if not r]
+        if not pending:
+            break
+        log.info("LLM pass %d: %d article(s) to process", attempt, len(pending))
+        for start in range(0, len(pending), LLM_BATCH_SIZE):
+            idx = pending[start:start + LLM_BATCH_SIZE]
+            try:
+                for i, res in zip(idx, _summarise_batch([articles[i] for i in idx])):
+                    results[i] = res
+            except Exception as exc:
+                last_error = str(exc)
+                log.warning("OpenRouter LLM call failed (pass %d): %s", attempt, exc)
+
+    today = now_hkt().strftime("%Y-%m-%d")
+    for art, res in zip(articles, results):
+        if res:
+            cache[art["url"]] = {**res, "day": today}
+    save_llm_cache(cache)
+
+    missing = sum(1 for r in results if not r)
+    errors = []
+    if missing:
+        errors.append(
+            f"OpenRouter LLM: {missing} 篇文章經 {LLM_ATTEMPTS} 次嘗試仍未能翻譯／分類"
+            + (f"（{last_error}）" if last_error else "")
+        )
     return results, errors
 
 # ─── Telegram Delivery ───────────────────────────────────────────────────────
