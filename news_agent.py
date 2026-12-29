@@ -2,14 +2,19 @@
 """
 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 Fetches IT news from TechCrunch, Hacker News, and Unwire.pro,
-summarises via OpenRouter (Nemotron 3.5 Super), and pushes to Telegram.
+summarises via OpenRouter (Nemotron 3.5 Super), builds a static web page
+(GitHub Pages) and sends a short Telegram message linking to it.
+
+Usage:
+  python news_agent.py          # fetch + summarise + write docs/ + stash Telegram message
+  python news_agent.py notify   # wait for the page to go live, then send the Telegram message
 """
 
 import html
-import io
 import json
 import os
 import re
+import sys
 import time
 import logging
 from datetime import datetime, timezone, timedelta
@@ -18,7 +23,6 @@ from urllib.parse import urljoin
 
 import feedparser
 import requests
-from PIL import Image
 
 # ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -385,80 +389,138 @@ def send_text(text: str) -> None:
     if not telegram_call("sendMessage", {"text": text, "disable_web_page_preview": True}):
         raise RuntimeError("Telegram sendMessage failed")
 
-def download_image(url: str) -> bytes | None:
-    """Download an image and return JPEG/PNG bytes Telegram accepts (WebP etc. are converted)."""
-    if not url:
-        return None
-    # Unwire/WordPress feeds give "-150x150" thumbnails; prefer the full-size original
-    candidates = [re.sub(r"-\d+x\d+(?=\.\w+(\?|$))", "", url), url]
-    for candidate in dict.fromkeys(candidates):
-        try:
-            r = requests.get(candidate, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; ITDailyBot/1.0)"})
-            if not r.ok or len(r.content) > 10_000_000:
-                continue
-            img = Image.open(io.BytesIO(r.content))
-            if img.format in ("JPEG", "PNG"):
-                return r.content
-            buf = io.BytesIO()
-            img.convert("RGB").save(buf, "JPEG", quality=90)
-            return buf.getvalue()
-        except Exception as exc:
-            log.info("Image unusable %s: %s", candidate, exc)
-    log.warning("No usable image for %s", url)
-    return None
 
-def send_article(art: dict, desc: str) -> None:
-    """Send one article: image + hyperlinked title + description."""
-    title = html.escape(art["title"])
-    link = html.escape(art["url"], quote=True)
-    head = f'<b><a href="{link}">{title}</a></b>\n\n'
-    tail = f"\n\n<i>{art['emoji']} {html.escape(art['source'])}</i>"
-    photo = download_image(art.get("image", ""))
-
-    # Photo captions are capped at 1024 chars, messages at 4096 (counted after parsing,
-    # so escaped entities count as one char; trimming raw text keeps entities intact).
-    limit = (1024 if photo else 4096) - len(html.unescape(head + tail)) - 5
-    desc = desc if len(desc) <= limit else desc[:max(limit, 0)].rstrip() + "…"
-    text = head + html.escape(desc) + tail
-
-    if photo and telegram_call("sendPhoto", {"caption": text}, files={"photo": ("image.jpg", photo)}):
-        return
-    # No usable image, or Telegram rejected it → plain message with the same content
-    send_text(text)
-
-# ─── Message Builder ─────────────────────────────────────────────────────────
+# ─── Message Builder (Telegram) ──────────────────────────────────────────────
 
 BANNER = "━━━━━━━━━━━━━━"
 
-def build_header(total_articles: int, total_categories: int) -> str:
-    now = now_hkt()
+def date_label() -> str:
     weekdays = ["一", "二", "三", "四", "五", "六", "日"]
-    date_str = now.strftime(f"%Y-%m-%d (週{weekdays[now.weekday()]})")
+    now = now_hkt()
+    return now.strftime(f"%Y-%m-%d (週{weekdays[now.weekday()]})")
+
+def build_header(total_articles: int, total_categories: int) -> str:
     return (
         f"{BANNER}\n"
         f"📡 <b>IT 智囊日報</b>\n"
-        f"📅 <b>{date_str}</b>\n"
+        f"📅 <b>{date_label()}</b>\n"
         f"📰 共 {total_articles} 篇 · {total_categories} 個分類\n"
         f"{BANNER}"
     )
 
-def build_category_heading(category: str, count: int) -> str:
-    return f"{BANNER}\n📂 <b>{html.escape(category)}</b>（{count}）\n{BANNER}"
+def build_telegram_message(groups: dict[str, list], total_articles: int, page_url: str, has_errors: bool) -> str:
+    """Short digest message: header, article count per category and the web page link."""
+    lines = [build_header(total_articles, len(groups)), ""]
+    lines.extend(f"{html.escape(category)}（{len(items)}）" for category, items in groups.items())
+    if page_url:
+        lines.append(f'\n🔗 <a href="{html.escape(page_url, quote=True)}">打開網頁版睇全部新聞</a>')
+    if has_errors:
+        lines.append("\n⚠️ 部分數據源異常，詳情見網頁底部")
+    return "\n".join(lines)
 
-def build_footer(total_fetched: int, total_deduped: int, errors: list[str]) -> str:
+# ─── Web Page (GitHub Pages) ─────────────────────────────────────────────────
+
+DOCS_DIR = "docs"
+PENDING_MESSAGE_FILE = "telegram_message.json"  # handed from the build step to the notify step
+PAGE_NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.html$")
+PAGE_WAIT_SECONDS = 300  # how long `notify` waits for the page to go live before sending anyway
+
+PAGE_CSS = """
+body{margin:0;background:#f4f5f7;color:#1c1e21;font:16px/1.6 -apple-system,"Segoe UI","PingFang HK","Noto Sans TC",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{background:#1f2937;color:#fff;border-radius:12px;padding:20px;margin-bottom:16px}
+header h1{margin:0 0 4px;font-size:24px}header p{margin:2px 0;color:#d1d5db}
+h2{font-size:18px;margin:28px 0 12px;padding-bottom:6px;border-bottom:2px solid #d1d5db}
+.card{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card img{display:block;width:100%;max-height:320px;object-fit:cover}
+.card .body{padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:17px}.card h3 a{color:#111827;text-decoration:none}.card h3 a:hover{text-decoration:underline}
+.card p{margin:0 0 8px}.src{font-size:13px;color:#6b7280}
+nav a,footer a{color:#2563eb}
+footer{margin:28px 0 8px;font-size:13px;color:#6b7280}
+ul.dates{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+ul.dates a{display:block;background:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;color:#2563eb}
+"""
+
+def render_article(art: dict, desc: str) -> str:
+    title = html.escape(art["title"])
+    link = html.escape(art["url"], quote=True)
+    image = (
+        f'<img src="{html.escape(art["image"], quote=True)}" alt="" loading="lazy" '
+        'referrerpolicy="no-referrer" onerror="this.remove()">'
+        if art.get("image") else ""
+    )
+    return (
+        f'<article class="card">{image}<div class="body">'
+        f'<h3><a href="{link}" target="_blank" rel="noopener">{title}</a></h3>'
+        f"<p>{html.escape(desc)}</p>"
+        f'<div class="src">{art["emoji"]} {html.escape(art["source"])}</div>'
+        "</div></article>"
+    )
+
+def render_digest(groups: dict[str, list], total_fetched: int, total_deduped: int, errors: list[str]) -> str:
+    """Body HTML of one day's digest (header, categories with articles, footer)."""
     parts = [
+        "<header><h1>📡 IT 智囊日報</h1>"
+        f"<p>📅 {html.escape(date_label())}</p>"
+        f"<p>📰 共 {total_deduped} 篇 · {len(groups)} 個分類</p></header>"
+    ]
+    for category, items in groups.items():
+        parts.append(f"<section><h2>📂 {html.escape(category)}（{len(items)}）</h2>")
+        parts.extend(render_article(art, desc) for art, desc in items)
+        parts.append("</section>")
+    footer = [
         f"📊 分析 {total_fetched} 篇文章（去重後 {total_deduped} 篇）",
         "🤖 Nemotron 3.5 Super via OpenRouter",
         f"⏰ {now_hkt().strftime('%Y-%m-%d %H:%M')} HKT",
     ]
+    parts.append("<footer>" + "<br>".join(footer))
     if errors:
-        parts.append("\n⚠️ <b>部分數據源異常：</b>")
-        parts.extend(f"  • {html.escape(e)}" for e in errors)
+        parts.append("<br><br>⚠️ <b>部分數據源異常：</b><br>" + "<br>".join(f"• {html.escape(e)}" for e in errors))
+    parts.append("</footer>")
     return "\n".join(parts)
+
+def render_page(title: str, body: str, nav: str = "") -> str:
+    return (
+        '<!DOCTYPE html><html lang="zh-HK"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{html.escape(title)}</title><style>{PAGE_CSS}</style></head>"
+        f'<body><div class="wrap">{nav}{body}</div></body></html>'
+    )
+
+def write_site(day: str, body: str) -> None:
+    """Write docs/<day>.html plus docs/index.html (latest digest + list of past days)."""
+    os.makedirs(DOCS_DIR, exist_ok=True)
+    open(os.path.join(DOCS_DIR, ".nojekyll"), "a").close()  # serve files as-is, no Jekyll
+
+    title = f"IT 智囊日報 {day}"
+    with open(os.path.join(DOCS_DIR, f"{day}.html"), "w", encoding="utf-8") as f:
+        f.write(render_page(title, body, '<nav><a href="index.html">← 最新一期 / 過往日期</a></nav>'))
+
+    days = sorted((n[:-5] for n in os.listdir(DOCS_DIR) if PAGE_NAME_RE.match(n)), reverse=True)
+    archive = (
+        "<h2>🗂️ 過往日期</h2><ul class=\"dates\">"
+        + "".join(f'<li><a href="{d}.html">{d}</a></li>' for d in days)
+        + "</ul>"
+    )
+    with open(os.path.join(DOCS_DIR, "index.html"), "w", encoding="utf-8") as f:
+        f.write(render_page("IT 智囊日報", body + archive))
+
+def site_base_url() -> str:
+    """Public GitHub Pages URL of this repo (SITE_URL overrides), or '' when unknown."""
+    explicit = os.environ.get("SITE_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/") + "/"
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo:
+        return ""
+    owner, name = repo.split("/", 1)
+    return f"https://{owner.lower()}.github.io/{name}/"
 
 # ─── Main ────────────────────────────────────────────────────────────────────
 
-def main():
+def build() -> None:
+    """Fetch, summarise, write the web page and stash the Telegram message for `notify`."""
     log.info("=== IT 智囊日報 starting at %s ===", now_hkt().strftime("%Y-%m-%d %H:%M HKT"))
     all_articles: list[dict] = []
     errors: list[str] = []
@@ -484,39 +546,61 @@ def main():
     total_deduped = len(unique_articles)
     log.info("After dedup: %d articles", total_deduped)
 
-    log.info("Sending to Telegram...")
-
     if not unique_articles:
+        # Nothing to publish: warn on Telegram right away, `notify` then has nothing to send.
         send_text(build_header(0, 0))
-        errors.append("All sources returned no articles.")
         send_text("⚠️ 今日未能取得任何新聞文章，請檢查數據源。")
-    else:
-        enrich_articles(unique_articles)
-        results, llm_errs = summarise_with_llm(unique_articles)
-        errors.extend(llm_errs)
+        log.info("=== Done (no articles) ===")
+        return
 
-        # Group by category: HK first (fixed by source), then LLM topics. When the LLM
-        # failed, global articles fall back to the feed's own description / default topic.
-        groups: dict[str, list[tuple[dict, str]]] = {c: [] for c in [HK_CATEGORY, *TOPIC_CATEGORIES]}
-        for art, res in zip(unique_articles, results):
-            category = art["category"] or res.get("category", DEFAULT_TOPIC)
-            groups[category].append((art, res.get("desc") or art["summary"]))
+    enrich_articles(unique_articles)
+    results, llm_errs = summarise_with_llm(unique_articles)
+    errors.extend(llm_errs)
 
-        non_empty = {c: items for c, items in groups.items() if items}
-        send_text(build_header(total_deduped, len(non_empty)))
+    # Group by category: HK first (fixed by source), then LLM topics. When the LLM
+    # failed, global articles fall back to the feed's own description / default topic.
+    groups: dict[str, list[tuple[dict, str]]] = {c: [] for c in [HK_CATEGORY, *TOPIC_CATEGORIES]}
+    for art, res in zip(unique_articles, results):
+        category = art["category"] or res.get("category", DEFAULT_TOPIC)
+        groups[category].append((art, res.get("desc") or art["summary"]))
+    non_empty = {c: items for c, items in groups.items() if items}
 
-        for category, items in non_empty.items():
-            send_text(build_category_heading(category, len(items)))
-            for art, desc in items:
-                try:
-                    send_article(art, desc)
-                except Exception as exc:  # don't let one failed article abort the whole digest
-                    log.error("Failed to send '%s': %s", art["title"][:60], exc)
-                    errors.append(f"Telegram send failed: {art['title'][:40]}")
+    day = now_hkt().strftime("%Y-%m-%d")
+    write_site(day, render_digest(non_empty, total_fetched, total_deduped, errors))
+    log.info("Web page written to %s/%s.html", DOCS_DIR, day)
 
-    send_text(build_footer(total_fetched, total_deduped, errors))
+    base = site_base_url()
+    page_url = f"{base}{day}.html" if base else ""
+    message = build_telegram_message(non_empty, total_deduped, page_url, bool(errors))
+    with open(PENDING_MESSAGE_FILE, "w", encoding="utf-8") as f:
+        json.dump({"text": message, "url": page_url}, f, ensure_ascii=False)
     log.info("=== Done ===")
+
+def notify() -> None:
+    """Send the stashed Telegram message once the web page is reachable."""
+    if not os.path.exists(PENDING_MESSAGE_FILE):
+        log.info("No pending Telegram message, nothing to send.")
+        return
+    with open(PENDING_MESSAGE_FILE, encoding="utf-8") as f:
+        pending = json.load(f)
+
+    url = pending["url"]
+    if url:
+        deadline = time.time() + PAGE_WAIT_SECONDS
+        while True:
+            try:
+                if requests.get(url, timeout=10).status_code == 200:
+                    log.info("Page is live: %s", url)
+                    break
+            except requests.RequestException as exc:
+                log.info("Page check failed: %s", exc)
+            if time.time() >= deadline:
+                log.warning("Page not live after %ds, sending Telegram message anyway", PAGE_WAIT_SECONDS)
+                break
+            time.sleep(15)
+    send_text(pending["text"])
+    log.info("Telegram message sent")
 
 
 if __name__ == "__main__":
-    main()
+    notify() if sys.argv[1:] == ["notify"] else build()

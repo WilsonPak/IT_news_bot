@@ -1,6 +1,6 @@
 # 📡 IT 智囊日報 — $0 Cost Global & HK IT News AI Agent
 
-> 每天早上 09:00 HKT，自動送達手機。用 3 分鐘掌握過去 24 小時全球科技巨頭與香港本地創科市場的最新動態。
+> 每天早上自動生成一個新聞網頁（GitHub Pages），並用 Telegram 發一則短訊息連去網頁。用 3 分鐘掌握過去 24 小時全球科技巨頭與香港本地創科市場的最新動態。
 
 [![GitHub Actions](https://img.shields.io/badge/Runs%20on-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](https://github.com/features/actions)
 [![OpenRouter](https://img.shields.io/badge/LLM-OpenRouter%20%7C%20Nemotron--Super-412991?logo=nvidia&logoColor=white)](https://openrouter.ai)
@@ -17,7 +17,9 @@
 - **AI 提煉翻譯** — OpenRouter (NVIDIA Nemotron 3.5 Super) 將英文原文翻譯並提煉為繁體中文（香港用語），保留英文技術術語
 - **智能去重** — 跨數據源 URL/標題相似度去重，避免重複資訊
 - **主題分類** — 香港本地新聞獨立一區；全球新聞由 AI 按主題（AI、資安、開發與開源、商業與融資、硬件與消費科技、其他科技）分組，每組前附分類標題
-- **容錯推送** — 任一數據源或 AI 失敗時，仍推送可用內容並附帶錯誤提示
+- **新聞網頁** — 每日生成一頁靜態 HTML（`docs/YYYY-MM-DD.html`），放上 GitHub Pages；`index.html` 係最新一期，並附過往日期列表
+- **Telegram 短訊息** — 只發一則：日期、各分類篇數同網頁 URL；等網頁上線後先發
+- **容錯推送** — 任一數據源或 AI 失敗時，仍生成可用內容，錯誤提示顯示喺網頁底部
 
 ---
 
@@ -37,24 +39,32 @@
 ┌─────────────────────────────────────────────────────────┐
 │                  GitHub Actions (09:00 HKT)             │
 └─────────────────────────┬───────────────────────────────┘
-                          │ Trigger
-                          ▼
+                           │ Trigger
+                           ▼
                    news_agent.py
-                          │
+                           │
           ┌───────────────┼───────────────┐
           ▼               ▼               ▼
    TechCrunch RSS   Hacker News API  Unwire.pro RSS
           │               │               │
           └───────────────┼───────────────┘
-                          │ Merge + De-duplicate + Filter 24h
-                          ▼
+                           │ Merge + De-duplicate + Filter 24h
+                           ▼
               OpenRouter API (Nemotron 3.5 Super)
               Summarise + Translate → 繁中 HK
                           │
                           ▼
+             固定 HTML template → docs/*.html
+                          │ git commit + push
+                          ▼
+                     GitHub Pages
+                          │ 網頁上線後
+                          ▼
                  Telegram Bot API
-                 Push to your Chat ID
+         一則短訊息（分類篇數 + 網頁 URL）
 ```
+
+Workflow 分三步：`python news_agent.py`（抓取、摘要、寫 `docs/`）→ commit + push `docs/` → `python news_agent.py notify`（輪詢網頁上線，最多等 5 分鐘，然後發 Telegram）。
 
 ---
 
@@ -65,7 +75,10 @@ your-repo/
 ├── .github/
 │   └── workflows/
 │       └── daily_news.yml      # Scheduler & runner
-├── news_agent.py               # Core: fetch → dedupe → summarise → push
+├── news_agent.py               # Core: fetch → dedupe → summarise → build page → notify
+├── docs/                       # Generated web pages (served by GitHub Pages)
+│   ├── index.html              #   latest digest + list of past days
+│   └── YYYY-MM-DD.html         #   one page per day
 ├── requirements.txt            # Python dependencies
 └── README.md                   # This file
 ```
@@ -104,11 +117,12 @@ your-repo/
 3. Copy your API key (starts with `sk-or-...`)
 4. The model used is **`nvidia/nemotron-3.5-super-vl:free`** (no credits needed)
 
-### Step 3 — Create a Private GitHub Repository
+### Step 3 — Create a GitHub Repository
 
 1. Go to [github.com/new](https://github.com/new)
-2. Set visibility to **Private**
-3. Create the repository
+2. Create the repository （GitHub Pages 免費版需要 **Public** repo）
+
+> ⚠️ Public repo 嘅網頁同 `docs/` 內容係公開，知 URL 嘅人都睇到。
 
 ### Step 4 — Add GitHub Secrets
 
@@ -133,6 +147,12 @@ Upload these files to your repository root:
 
 The workflow will automatically activate and run on the next scheduled time.
 
+### Step 5b — Enable GitHub Pages
+
+Repo → **Settings** → **Pages** → **Build and deployment** → Source: **Deploy from a branch** → Branch: **`main`** / folder **`/docs`** → Save.
+
+網頁 URL：`https://<owner>.github.io/<repo>/`（最新一期），`https://<owner>.github.io/<repo>/YYYY-MM-DD.html`（指定日期）。URL 由 Actions 內嘅 `GITHUB_REPOSITORY` 自動推算；如用自訂網域，可加環境變數 `SITE_URL` 覆蓋。
+
 ### Step 6 — Test Immediately (Optional)
 
 To trigger a manual run without waiting for 09:00 HKT:
@@ -146,33 +166,22 @@ To trigger a manual run without waiting for 09:00 HKT:
 ## 📱 Sample Telegram Output
 
 ```
-📡 IT 智囊日報 | 2026-12-01 (週二)
-
-🇭🇰 香港本地創科（2）
 ━━━━━━━━━━━━━━
-數碼港公佈新一批 Accelerator 名單，AI+FinTech 初創佔六成
-創科署撥款 $5 億推動大灣區數碼基建互聯互通
-
-🤖 AI 與機器學習（1）
+📡 IT 智囊日報
+📅 2026-12-01 (週二)
+📰 共 28 篇 · 5 個分類
 ━━━━━━━━━━━━━━
-OpenAI 推出 o3 推理模型，企業訂閱費上調 20%，市場憂慮 AI 壟斷加劇
 
-🔐 資安與隱私（1）
-━━━━━━━━━━━━━━
-重大漏洞 CVE-2026-XXXX 影響 Linux kernel 6.x，建議即時更新
+🇭🇰 香港本地創科（6）
+🤖 AI 與機器學習（9）
+🔐 資安與隱私（4）
+💻 開發與開源（5）
+💰 商業與融資（4）
 
-💻 開發與開源（1）
-━━━━━━━━━━━━━━
-開源終端機 Ghostty 1.0 正式發佈，GPU 加速渲染速度稱霸同類
-
-💰 商業與融資（1）
-━━━━━━━━━━━━━━
-矽谷 AI 晶片初創 NovaSemi 完成 $2.4B B 輪，軟銀領投
-
-─────────────────────────────
-📊 分析 28 篇文章（去重後）| 🤖 Nemotron 3.5 Super via OpenRouter
-⏰ 2026-12-01 09:00 HKT
+🔗 打開網頁版睇全部新聞
 ```
+
+網頁內容：每個分類一個區塊，每篇文章一張卡片（圖片、標題連結、繁中描述、來源），底部有統計、模型同數據源異常提示。
 
 ---
 

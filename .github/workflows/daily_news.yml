@@ -6,9 +6,12 @@ on:
     - cron: '43 0 * * *'
   workflow_dispatch:  # Allow manual trigger from GitHub Actions UI
 
+permissions:
+  contents: write  # commit the generated docs/ back to the repo (served by GitHub Pages)
+
 jobs:
   run-news-agent:
-    name: Fetch · Summarise · Push
+    name: Fetch · Summarise · Publish · Notify
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -25,9 +28,28 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run IT 智囊日報 agent
+      - name: Build IT 智囊日報 web page
         env:
           TELEGRAM_TOKEN:      ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID:    ${{ secrets.TELEGRAM_CHAT_ID }}
           OPENROUTER_API_KEY:  ${{ secrets.OPENROUTER_API_KEY }}
         run: python news_agent.py
+
+      - name: Commit and push docs/
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then
+            echo "No web page changes to commit"
+          else
+            git commit -m "Daily digest $(TZ=Asia/Hong_Kong date +%F)"
+            git push
+          fi
+
+      - name: Send Telegram message (after the page is live)
+        env:
+          TELEGRAM_TOKEN:      ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID:    ${{ secrets.TELEGRAM_CHAT_ID }}
+          OPENROUTER_API_KEY:  ${{ secrets.OPENROUTER_API_KEY }}
+        run: python news_agent.py notify

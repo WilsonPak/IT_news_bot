@@ -2,7 +2,30 @@
 
 記錄每個版本嘅更新內容。最新版本喺最頂。版本號同日期取自 git commit（`git log`）。
 
-**目前版本：v3**
+**目前版本：v4**
+
+---
+
+## v4 — 2026-12-29 (未 commit)
+
+新聞改為生成網頁（GitHub Pages），Telegram 只發一則短訊息連去網頁。
+
+### 更新
+- 新增網頁生成：`render_article`、`render_digest`、`render_page`、`write_site`。用固定 HTML template（內嵌 CSS、響應式），輸出 `docs/YYYY-MM-DD.html` 同 `docs/index.html`（最新一期 + 過往日期列表），並寫 `docs/.nojekyll`。LLM 仍只做分類同摘要。
+- Telegram 改為只發一則短訊息（`build_telegram_message`）：header、各分類篇數、網頁 URL；有數據源異常時提示睇網頁底部。數據源／LLM 錯誤清單改放網頁 footer。
+- 網頁 URL 由 `GITHUB_REPOSITORY` 推算（`https://<owner>.github.io/<repo>/YYYY-MM-DD.html`），可用 `SITE_URL` 覆蓋，唔需要新 secret。
+- `news_agent.py` 分為兩個模式：`python news_agent.py`（`build`：抓取、摘要、寫 `docs/`、將 Telegram 訊息存入 `telegram_message.json`）同 `python news_agent.py notify`（輪詢網頁 URL 直至 HTTP 200，最多等 300 秒，逾時照發，然後發 Telegram）。
+- `daily_news.yml`：加 `permissions: contents: write`；步驟改為 build → commit + push `docs/`（無變更則跳過）→ notify。
+- 移除逐篇發送相關代碼：`send_article`、`download_image`、`build_category_heading`、`build_footer`，以及 `Pillow` dependency。
+- 全部來源無文章時：維持即時發 Telegram 警告，唔生成網頁。
+- README 更新（features、架構、Pages 設定步驟、sample output）。新增 `web-digest-plan.md`。
+
+### 需要手動設定
+- Repo Settings → Pages → Source 選 `main` / `/docs`。
+- Public repo 嘅網頁係公開 URL。
+
+### 影響檔案
+`news_agent.py`、`.github/workflows/daily_news.yml`、`requirements.txt`、`README.md`、`web-digest-plan.md`
 
 ---
 
