@@ -208,5 +208,60 @@
 "desc": "作者批評字串操作在編程中容易埋下隱患，舉例 CSV 解析器過於樂觀導致資料錯誤。觀點提醒開發者處理輸入資料時需嚴謹驗證，避免隱藏 Bug。對編程語言與開發工具設計亦有啟示。",
 "category": "💻 開發與開源",
 "day": "2026-12-30"
+},
+"https://techcrunch.com/2026/12/30/is-kalshi-stacked-against-the-little-guy/": {
+"desc": "預測市場平台 Kalshi 聲稱為所有用戶提供公平交易環境，但《華爾街日報》調查指出，部分玩家似乎擁有明顯優勢，令散戶處於劣勢。事件引發市場對平台交易公平性及監管的關注。對零售投資者而言，這凸顯了去中心化預測市場中資訊不對稱的潛在風險。",
+"category": "💰 商業與融資",
+"day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/30/the-worst-hacks-breaches-and-cyberattacks-of-2026/": {
+"desc": "2026 年發生多宗嚴重網絡安全事故，包括大規模 DOGE 數據外洩、關鍵基礎設施遭入侵，以及聯邦機構被黑。這些事件涉及大量敏感數據外洩，並威脅國家關鍵系統運作。安全專家指，這反映當前供應鏈及邊界防禦仍存在重大漏洞，企業與政府需加強應變能力。",
+"category": "🔐 資安與隱私",
+"day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/30/geothermal-promises-to-start-reshaping-the-grid-in-2027/": {
+"desc": "地熱能源在過去一年取得重大進展，預計 2027 年開始重塑電網結構。作為清潔能源，地熱發電可提供穩定基載電力，減少對化石燃料依賴。業界認為，技術成本下降及政策支持將加速其商業化，對能源轉型具有深遠影響。",
+"category": "🌐 其他科技",
+"day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/30/treating-yourself-after-the-holidays-how-oura-ring-5-and-ringconn-gen-3-compare/": {
+"desc": "假期後犒賞自己？Oura Ring 5 與 RingConn Gen 3 都是熱門智能戒指，各有強項。兩者在健康監測、電池續航及軟件生態上存在差異，適合不同用戶需求。消費者選購前應比較價格與訂閱模式，以決定哪款更符合個人健康管理目標。",
+"category": "📱 硬件與消費科技",
+"day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/": {
+"desc": "Google Docs 近來出現「以 Gemini 撰寫」AI 彈窗，令不少用戶感到干擾。用戶可透過調整 Google Workspace 設定或停用相關 AI 功能，將彈窗關閉。這反映生成式 AI 融入辦公軟件後，用戶體驗與自動化輔助之間仍需取得平衡。",
+"category": "🤖 AI 與機器學習",
+"day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/30/the-21-top-fintech-proptech-smart-cities-startups-from-disrupt-startup-battlefield/": {
+"desc": "TechCrunch Disrupt 初創大賽每年吸引數千家公司參選，今年共 21 家金融科技、地產科技及智慧城市初創入圍 Battlefield 200。這些初創分別在支付、物業管理及城市基礎設施等領域具創新性。入圍不僅可獲得投資者關注，亦有助提升品牌在全球科技生態中的可見度。",
+"category": "💰 商業與融資",
+"day": "2026-12-31"
+},
+"https://unwire.pro/2026/12/31/openai-us-congress-ai-hearings/ai/": {
+"desc": "OpenAI 等五家科技公司行政總裁將出席美國眾議院人工智能聽證會，接受議員質詢。議員已提出獨立安全審核及勞工保障等監管方向，參議員桑德斯更邀請微軟等公司行政總裁作證，關注職位及私隱風險。此次聽證或將影響美國 AI 監管框架，對全球 AI 公司合規成本帶來潛在影響。",
+"category": "🤖 AI 與機器學習",
+"day": "2026-12-31"
+},
+"https://unwire.pro/2026/12/31/gpu-rental-prices-2027-ai-token-cost/ai/": {
+"desc": "創投機構 Theory Ventures 創辦人預計 2027 年 GPU 平均時租將倍增，惟 Deep33 合夥人則認為每 Token 成本仍會下降。GPU 租金上升直接考驗 AI 實驗室毛利，率先加價的公司或會流失市場佔有率。這場成本博弈反映生成式 AI 基礎設施供需緊張，對模型訓練與推理經濟性構成關鍵挑戰。",
+"category": "🤖 AI 與機器學習",
+"day": "2026-12-31"
+},
+"https://unwire.pro/2026/12/30/hk-48-hour-cybersecurity-reporting-challenge-erp-ai-2027-editorial/security/": {
+"desc": "香港接連發生多宗資安事故，包括供應商系統入侵波及逾 16,000 名 IKEA 顧客，友邦保險亦報警處理懷疑暗網交易數據。當局擬議「48 小時數據外洩通報機制」，在立法會及工商界引發熱議。企業需在 2027 年前加強 ERP 與 AI 數據治理，以符合監管要求並降低法律風險。",
+"category": "🔐 資安與隱私",
+"day": "2026-12-31"
+},
+"https://unwire.pro/2026/12/30/kimi-life-science-toolkit/ai/": {
+"desc": "月之暗面推出 Kimi 生命科學套件，整合科研資料庫與分析技能，研究團隊可線上使用或在自有集群部署開放權重模型。用戶可結合專有實驗數據進行後訓練，提升模型在生物醫學領域的表現。該工具旨在簡化文獻調研與初稿撰寫，加速生命科學研發流程。",
+"category": "🤖 AI 與機器學習",
+"day": "2026-12-31"
+},
+"https://www.nytimes.com/2026/12/30/technology/ai-elon-musk-spacex-anthropic-openai.html": {
+"desc": "SpaceX 被報道利用 Anthropic 的 AI 技術訓練 Grok 語言模型。Grok 由馬斯克旗下 xAI 開發，與 Anthropic 同屬生成式 AI 競爭對手，顯示業界在模型訓練上存在跨公司技術引用。分析指這反映 Anthropic 的 LLM 能力獲市場認可，連競爭對手相關企業亦願意採用。事件或會引發對 AI 訓練數據來源及知識產權邊界的討論。",
+"category": "🤖 AI 與機器學習",
+"day": "2026-12-31"
 }
 }
