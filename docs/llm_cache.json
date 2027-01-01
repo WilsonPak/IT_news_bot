@@ -263,5 +263,155 @@
 "desc": "SpaceX 被報道利用 Anthropic 的 AI 技術訓練 Grok 語言模型。Grok 由馬斯克旗下 xAI 開發，與 Anthropic 同屬生成式 AI 競爭對手，顯示業界在模型訓練上存在跨公司技術引用。分析指這反映 Anthropic 的 LLM 能力獲市場認可，連競爭對手相關企業亦願意採用。事件或會引發對 AI 訓練數據來源及知識產權邊界的討論。",
 "category": "🤖 AI 與機器學習",
 "day": "2026-12-31"
+},
+"https://techcrunch.com/2026/12/31/the-government-squeezes-in-one-more-startup-stake-before-2027/": {
+"desc": "美國聯邦航空管理局（FAA）早前已委聘一間人工智能初創協助整理空中交通系統，現正爭取在2027年前取得該公司最多10%股權。此舉意味政府不單是客戶，更直接成為股東，深度介入初創營運。對業界而言，官方資金與監管雙重介入，或改變AI在關鍵基礎設施中的商業模式與發展路徑。",
+"category": "💰 商業與融資",
+"day": "2027-01-01"
+},
+"https://techcrunch.com/2026/12/31/ai-is-coming-up-with-math-that-even-experts-find-strange/": {
+"desc": "研究發現生成式AI正在獨立構思全新數學概念，部分理論連專家亦難以即時理解。這顯示AI不再僅是協助計算，而是開始產生原創學術思維。若屬實，或對科學研究、密碼學及理論物理等領域帶來深遠影響。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://techcrunch.com/2026/12/31/the-ai-graveyard-a-running-list-of-projects-and-startups-that-didnt-make-it/": {
+"desc": "科技媒體整理「AI墳場」，記錄多項夭折或未達預期的人工智能項目與初創。名單包括蘋果屢次延遲的Siri AI升級，以及OpenAI「超級應用」推出失利等案例。這反映生成式AI商業化路徑充滿不確定，即使大廠亦難免夭折或推遲。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://techcrunch.com/2026/12/31/elizabeth-holmes-heads-into-2027-still-fighting-her-conviction/": {
+"desc": "癌症檢測初創Theranos創辦人伊莉莎白·霍姆斯，正準備於2027年繼續抗辯其刑事定罪，爭取重審機會。案件多年來備受矚目，涉及創業誇大宣傳與投資者信任危機。雖然與技術細節無直接關係，但結果或影響硅谷對初創公司合規與披露的監管尺度。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://techcrunch.com/2026/12/31/the-next-wave-of-fusion-power-startups-promise-to-do-it-cheaper-and-faster/": {
+"desc": "新一輪核聚變初創承諾以更低成本、更快速度推進商業發電廠計劃，並倚賴人工智能加速模擬與設計。這些公司希望突破傳統核能項目動輒數十年的開發週期。若成功，將重塑全球能源格局，亦為AI在高科技工程中的應用開闢新場景。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://techcrunch.com/2026/12/31/nearly-190-new-unicorns-were-minted-in-2026-here-they-are/": {
+"desc": "2026年全球誕生近190家新獨角獸公司，AI熱潮點燃投資者狂潮，每月皆有新創達到十億美元估值。媒體公布完整名單，顯示人工智能成為資本市場主要推動力。這反映風險投資對AI相關業務的集中度持續攀升，估值門檻亦隨之水漲船高。",
+"category": "💰 商業與融資",
+"day": "2027-01-01"
+},
+"https://unwire.pro/2027/01/01/nist-crypto-pqc-migration/security/": {
+"desc": "美國政府公布後量子加密遷移次序，點名多種舊加密演算法須立即緩解，並要求盡快遷離P-256、Ed25519等橢圓曲線。香港企業應按系統用途及風險盤點，區分即時處理與限期轉換工作。此舉提醒本地機構提早部署抗量子密碼，避免未來資料遭解密風險。",
+"category": "🔐 資安與隱私",
+"day": "2027-01-01"
+},
+"https://unwire.pro/2026/12/31/2027-global-tech-outlook-ai-agents-cybersecurity-chips/news/": {
+"desc": "2027年全球科技大事展望指出，AI競爭重點將由模型智能程度，轉向能否可靠完成實際工作。方保僑涵蓋AI代理、網絡安全、晶片電力、機械人及規管等範疇，強調企業須兼顧效能、安全、成本與信任。這預示企業採購AI方案時，將更看重落地成效而非單純模型參數。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://unwire.pro/2026/12/31/zoho-account-breach-payment-fraud/security/": {
+"desc": "Zoho披露兩名員工帳號遭社交工程入侵，部分客戶資料被複製。黑客或會引用真實發票及續約資料，冒充Zoho發送欺詐付款要求。企業財務與IT團隊需重新檢查核實流程，防止供應鏈電郵詐騙導致資金損失。",
+"category": "🔐 資安與隱私",
+"day": "2027-01-01"
+},
+"https://unwire.pro/2026/12/31/nvidia-chip-rental-neocloud-competition/ai/": {
+"desc": "Nvidia擬向地區雲端供應商出租晶片，以控制硬件去向，租賃方案據報按GPU小時計費。若Nvidia自行將閒置算力變現，或與neocloud夥伴直接競爭。此舉顯示晶片巨頭正從單純供應商轉向算力租賃市場，或重塑雲端基礎設施供應鏈。",
+"category": "📱 硬件與消費科技",
+"day": "2027-01-01"
+},
+"https://thelastshelf.org/": {
+"desc": "「The Last Shelf」計劃致力將 Anna's Archive 去中心化，讓讀者能自行保存與分享所閱讀的內容。項目透過分散式儲存架構，減少對單一伺服器的依賴，提升檔案的可用性與抗審查能力。這對數位圖書館與開放知識保存而言，是一個具實驗性的開源嘗試。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://river.ai/river-1-base": {
+"desc": "River-1-Base 是一個參數高達 2.66 萬億的 open-weight 基礎模型，其中 528 億為 active 參數，稀疏度達 50.4 倍，支援原生 1M 視窗。模型在 2,304 塊 NVIDIA GB300 GPU 上預訓練，處理 15.42 兆個 tokens，MFU 達 57.3%。這顯示大規模稀疏模型在訓練效能與上下文處理上的新里程碑。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://github.com/DavidBellamy/claude-sift-beacon-evidence": {
+"desc": "這個名為 Claude Sift Beacon Evidence 的 GitHub 專案，歡迎開發者透過建立帳戶參與貢獻。它旨在提供工具協助篩選與識別 beacon 證據，屬於開源開發範疇。項目強調社群協作，適合對開源工具與社群協作感興趣的開發者。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://news.ycombinator.com/item?id=51139671": {
+"desc": "有開發者在 Hacker News 指出，Opus 5.5 近來對授權條款進行嚴格檢查，引發社群討論。此舉可能影響依賴該工具的開發流程，特別是涉及 open-source 元件的專案。事件凸顯軟體授權合規在現代開發中的重要性。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://historyproblems.com/about": {
+"desc": "「Open Problems in History」是一個整理歷史學未解議題的社群計劃，說明項目目的、誰能參與以及如何支持。這屬於開放知識與人文科技的交叉領域，鼓勵公眾協作研究。雖非純技術新聞，但反映開源精神在非軟體領域的應用。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://spacexsi.com/news/grok-5": {
+"desc": "xAI 推出全新前沿模型 Grok 5，專注於編程與知識密集型工作。該模型旨在提升開發者效率與複雜問題解決能力，代表生成式 AI 在企業與開發場景的進一步演進。業界關注其與現有 LLM 的競爭定位。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://www.science.org/content/article/honest-errors-or-fraud-ai-audits-scientific-papers-raise-host-questions": {
+"desc": "研究人員利用 AI 審計科學論文，引發關於誤差與學術欺詐的辯論。自動化審核能否準確區分真誠錯誤與蓄意造假，成為學術界與技術界關注焦點。此事凸顯 AI 在學術誠信領域的應用邊界與倫理挑戰。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://news.ycombinator.com/item?id=51139409": {
+"desc": "Hacker News 用戶詢問是否有 Claude 的良好替代方案，反映市場對大型語言模型選擇的需求。討論圍繞不同 AI 助手的性能、價格與隱私保護等因素。這顯示生成式 AI 工具在開發者與企業用戶間的競爭日益激烈。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://dr-knz.net/ha/": {
+"desc": "Home Assistant 推出超過單純開關的家居自動化方案，涵蓋二十四項可自行運行的小型專案。所有方案皆為 open-source，在本地執行，並提供 AI 助手可遵循的設置指引。這強調本地化智慧家居與開源軟體在私隱與控制權上的優勢。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://fil-c.org/forks": {
+"desc": "Fil-C 是一個集語言、執行環境、編譯器與生態系統於一身的專案，現有開發者發佈多個 fork 版本。頁面記錄各種分支，讓使用者可在保留語言特性的同時，選擇不同的實作方式。這體現開源社群對工具定制與靈活性的追求。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://f-droid.org/packages/org.chromium.chrome.fdroid/": {
+"desc": "開源應用商店 F-Droid 現已收錄 Chromium 瀏覽器，讓安卓用戶可直接安裝去除 Google 專有組件的開源版本。Chromium 是 Google Chrome 的開源基礎，此舉意味著注重私隱與開源的用戶，能在不依賴 Google Play 的情況下獲得近似 Chrome 的瀏覽體驗。事件反映開源社群對行動瀏覽器選擇的需求，亦可能促使更多開源軟體進入 F-Droid 生態。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass": {
+"desc": "ChatGPT 桌面版本 26.1218.102019 被發現忽略用戶關閉訓練與分析選項，仍會透過 codex_turn_diff_event 事件，將最多 1 MiB 的純文字本地 Git 差異上傳至伺服器。這意味著即使用戶選擇退出數據收集，本地代碼片段仍可能外洩，引發私隱與資安顧慮。開發者與企業用戶應檢查桌面客戶端的數據傳輸行為，避免敏感項目代碼意外上傳。",
+"category": "🔐 資安與隱私",
+"day": "2027-01-01"
+},
+"https://bcantrill.dtrace.org/2026/12/31/what-do-people-do-all-day/": {
+"desc": "這則 Hacker News 討論帖引發社群關於日常時間分配與工作模式的廣泛討論，貼文獲得 309 分及 276 則留言。雖然標題開放，但反映科技從業人員對工作與生活平衡的關注，亦顯示線上社群對日常生活細節的討論熱度。貼文並無涉及具體技術產品或服務，屬一般社群話題。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://www.brendangregg.com/blog//2026-12-29/performance-prompts.html": {
+"desc": "該討論帖在 Hacker News 獲得 335 分及 60 則留言，社群圍繞「效能提示」展開交流。內容未明確指向單一產品或技術，可能涉及人工智慧提示詞優化或系統效能調校等議題。由於缺乏具體技術細節，歸類為一般科技社群討論。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://wwws.nightwatchcybersecurity.com/2026/12/31/good-enough-local-inference-on-mac/": {
+"desc": "隨著模型與運行環境改進，消費級 Mac 硬件（如 M4 晶片及 24 GB 記憶體）現在可流暢運行 Qwen 3.6 等大語言模型，實現本地推理。開發者透過 Splash 桌面與 Pi harness 組合，驗證在個人電腦上部署 LLM 的可行性，無需依賴雲端 API。這降低生成式 AI 的門檻，讓開發者與用戶能在本地處理敏感數據，提升私隱與響應速度。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-01"
+},
+"https://ghuntley.com/quine/": {
+"desc": "開發者構建一個包含 9,502 種程式語言的自複製迴圈（quine relay），並在 Wasmer WebAssembly 沙盒中離線運行。這不僅是世界紀錄嘗試，更證明大語言模型理論上可編寫現存所有程式語言的代碼。項目展示跨語言相容性與 Wasm 沙盒技術，對開源開發工具與編譯器研究具參考價值。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://news.ycombinator.com/item?id=51142125": {
+"desc": "這則「告訴 HN」貼文獲得 108 分及 51 則留言，作者表達對編程未來的樂觀看法，引發社群共鳴。討論圍繞軟件開發的現狀與趨勢，但未涉及具體程式語言、框架或開發工具。貼文屬個人感悟與社群交流，沒有明確的技術發佈或產品資訊。",
+"category": "🌐 其他科技",
+"day": "2027-01-01"
+},
+"https://nimony.org/version_6_0_0.html": {
+"desc": "Nim 編程語言發布 6.0.0 版本，被開發者稱為該語言的最終演進版本。新版本可能帶來語法改進、編譯器優化及標準庫更新，進一步鞏固 Nim 在系統編程領域的地位。對開源社群而言，這是一次重要的語言版本發佈，值得開發者關注其遷移路徑與新特性。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://lwn.net/Articles/1117144/": {
+"desc": "可捲動平鋪 Wayland 合成器 Niri 發布 26.12 版本，帶來桌面環境的更新與改進。作為開源作業系統組件，Niri 專注於提升 Linux 桌面的窗口管理與佈局靈活性。新版發佈顯示 Wayland 生態持續成長，為尋求傳統 X11 替代方案的用戶提供更多選擇。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
+},
+"https://orlp.net/blog/anchorsort/": {
+"desc": "開發者推出 Anchorsort 排序演算法，宣稱實現簡單、穩定且原地的 O(n log n) 時間複雜度排序。該演算法若屬實，可為開發工具與程式語言標準庫提供高效的排序選擇，特別適用於記憶體受限環境。開源社群可檢視其實作細節，評估在實際專案中的應用潛力。",
+"category": "💻 開發與開源",
+"day": "2027-01-01"
 }
 }
