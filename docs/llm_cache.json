@@ -413,5 +413,75 @@
 "desc": "開發者推出 Anchorsort 排序演算法，宣稱實現簡單、穩定且原地的 O(n log n) 時間複雜度排序。該演算法若屬實，可為開發工具與程式語言標準庫提供高效的排序選擇，特別適用於記憶體受限環境。開源社群可檢視其實作細節，評估在實際專案中的應用潛力。",
 "category": "💻 開發與開源",
 "day": "2027-01-01"
+},
+"https://techcrunch.com/2027/01/01/social-medias-next-evolution-user-controlled-algorithms/": {
+"desc": "許多用戶發現難以完全戒除社交媒體，但演算法推送的動態常造成資訊疲勞。TechCrunch 建議透過調整追蹤名單、靜音關鍵字及改用時間順序排序，在不刪除帳戶的情況下重新掌控動態。這樣可減少內容過載，同時保留社交連繫，惟平台設計仍傾向優先參與度而非用戶福祉。",
+"category": "🌐 其他科技",
+"day": "2027-01-02"
+},
+"https://techcrunch.com/2027/01/01/spacs-are-back-and-robot-makers-are-lining-up-to-use-them/": {
+"desc": "特殊目的收購公司（SPAC）卷土重來，成為機械人製造商進入公眾市場的熱門途徑。二零二六年，多家自動化初創透過與 SPAC 合併完成上市，反映投資者對硬體與機械人技術的興趣回升。不過，監管機構對 SPAC 結構的審查依然嚴格，企業上市前需評估合規風險。",
+"category": "💰 商業與融資",
+"day": "2027-01-02"
+},
+"https://unwire.pro/2027/01/02/microsoft-office-claude-sheets-workflows/ai/": {
+"desc": "Microsoft 表示無計劃淘汰 Word、Excel 與 PowerPoint，強調傳統辦公軟件在企業流程中仍不可或缺。報道指 Claude Sheets 等 AI 工具尚未支援巨集及數據透視表，企業試用 AI 辦公方案時，亦需評估權限管理與合規要求。這顯示生成式 AI 雖然興起，但短期內難以完全取代現有辦公生態。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-02"
+},
+"https://unwire.pro/2027/01/02/japan-genai-agent-usage-governance/security/": {
+"desc": "日本政府開發的「源內」AI Agent 使用次數首度超越一般 AI 聊天機械人，顯示自主代理在公共部門的普及。數位廳提出治理草案，涵蓋自主操作、權限控制及系統復原機制，為企業 IT 團隊管理共用技能與操作權限提供參考。此舉反映各國正加速建立 AI Agent 監管框架，以平衡創新與安全。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-02"
+},
+"https://www.nytimes.com/2027/01/01/us/stewart-brand-dead.html": {
+"desc": "整地目錄創辦人史都華·布蘭德去世，他以連接反文化與早期科技社群而聞名，對硅谷及環保運動產生深遠影響。雖然並非傳統 IT 新聞，但其思想對數世代創業者與設計師啟發頗深。布蘭德倡導的開放資訊理念，至今仍影響數位出版與開源社群。",
+"category": "🌐 其他科技",
+"day": "2027-01-02"
+},
+"https://news.ycombinator.com/item?id=51147014": {
+"desc": "Hacker News 社群討論如何避免被單一 AI 供應商鎖定，網友分享各種開源模型、自託管方案及多供應商策略。重點在於保留數據主權與模型切換彈性，降低對特定 LLM API 的依賴。這反映企業與開發者在採納生成式 AI 時，日益關注供應商鎖定風險與長期可遷移性。",
+"category": "💻 開發與開源",
+"day": "2027-01-02"
+},
+"https://simonwillison.net/2027/Jan/1/2026-in-llms/": {
+"desc": "二零二六年被稱為大型語言模型「工具循環」之年，AI 實驗室終於找到可行商業模式，Anthropic 更成功以萬億市值 IPO。AI Agent 從實驗性功能演變為實用軟件類別，模型能夠自主調用工具並完成複雜任務。這標誌著生成式 AI 從對話助手邁向自主代理，對企業軟件市場帶來深遠影響。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-02"
+},
+"https://microsoft.github.io/TRELLIS.3/": {
+"desc": "TRELLIS.3 是最新發布的生成式 AI 模型，專注於三維內容生成與結構化場景建模。該模型展示了 AI 在空間理解與資產創作方面的進步，可應用於遊戲開發、建築可視化及虛擬現實。隨著開源權重與推理工具陸續釋出，開發者可更輕鬆地將 3D 生成能力整合至現有工作流。",
+"category": "🤖 AI 與機器學習",
+"day": "2027-01-02"
+},
+"https://ooopsie.dev/": {
+"desc": "OoOpsie 是一個互動式亂序執行管線模擬器，支援以三維方式逐週期查看 CPU 運作。用戶可觀察快取填充、分支預測失誤，以及 Spectre 與 Meltdown 等側信道攻擊如何洩漏機密。該專案適合系統開發人員與資安研究人員，作為理解現代處理器架構與漏洞原理的教學工具。",
+"category": "💻 開發與開源",
+"day": "2027-01-02"
+},
+"https://blog.archive.org/2027/01/01/the-1931-joy-of-cookings-epub-is-ready-for-your-phone-or-e-reader/": {
+"desc": "Internet Archive 釋出一九三一年版《烹飪樂趣》的 EPUB 檔案，適合在手機或電子書閱讀器上閱讀。這是該機構整理的五十個進入公有領域的高品質電子書之一，旨在讓經典出版物更易於大眾取得。項目凸顯數位保存與開放存取在文化傳承中的角色。",
+"category": "🌐 其他科技",
+"day": "2027-01-02"
+},
+"https://charemza.name/blog/posts/development/tips/subdomains-of-localhost/": {
+"desc": "近日有開發者發現，瀏覽器對 localhost 會自動處理子網域，例如 foo.localhost 皆指向本機回環位址。這意味著本地開發時可輕易建立多個獨立主機名，無需修改 hosts 檔案。不過，這也涉及同源政策與 Cookie 存取範圍，對前端除錯與本地 API 測試有直接影響，開發者需留意安全邊界設定。",
+"category": "💻 開發與開源",
+"day": "2027-01-02"
+},
+"https://aaddrick.com/blog/a-toy-phone-that-knows-how-to-phone-home": {
+"desc": "一款在 Amazon 銷售的玩具手機被發現內建隱藏程式，可與伺服器聯絡並接收指令發送短信。研究人員在該韌體中發現後門行為，並發現同樣程式出現在另外五款產品的韌體內。儘管伺服器似乎已離線，此類供應鏈植入惡意程式的做法，嚴重威脅用戶私隱與資安，消費電子設備的固件安全亟需加強審查。",
+"category": "🔐 資安與隱私",
+"day": "2027-01-02"
+},
+"https://standardebooks.org/blog/public-domain-day-2027": {
+"desc": "2027 年文學公有領域日即將到來，多部經典作品將版權到期，進入公有領域。這意味著相關文本可被自由改編、翻譯及數位化，對開發者與內容平台而言，可合法利用這些素材開發新應用或數位檔案。雖然屬於文化議題，但對數位內容生態與版權管理亦有間接影響。",
+"category": "🌐 其他科技",
+"day": "2027-01-02"
+},
+"https://juliptic.github.io/posts/2026/12/welp/": {
+"desc": "一名研究者在 Hacker News 分享，其論文研究問題很可能已經獲得解決。貼文並未具體說明問題內容或所在領域，只表達解決後的感慨。由於缺乏技術細節，難以判斷對產業或學術界的直接影響，屬於一般學術動態新聞。",
+"category": "🌐 其他科技",
+"day": "2027-01-02"
 }
 }
